@@ -344,105 +344,63 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
             });
         });
 
-        let dashboardName = 'output_grafana';
+
+        let dashboardName = '';
         let date = new Date().toISOString().split('T')[0];
-        let addRandomStr = false;
 
-        if (process.env.EXTRACT_DATE_AND_DASHBOARD_NAME_FROM_HTML_PANEL_ELEMENTS === 'true') {
-            console.log("Extracting dashboard name and date from the HTML page...");
-            let scrapedDashboardName = await page.evaluate(() => {
-                const dashboardElement = document.getElementById('display_actual_dashboard_title');
-                return dashboardElement ? dashboardElement.innerText.trim() : null;
-            });
+        // Parse URL first so we can use it throughout the code
+        const urlParts = new URL(url);
+        
+        // Extract dashboard name from the page content
+        const dashboardTitle = await page.evaluate(() => {
+            // Try to find the dashboard title in various possible elements
+            const titleSelectors = [
+                'div[data-testid="data-testid Panel Header"] h6', // Panel title
+                'div[data-testid="dashboard-title"]', // Dashboard title
+                'a[class*="dashboard-title"]', // Dashboard title link
+                'div[class*="dashboard-title"]', // Dashboard title div
+                'h1[data-testid="page-title"]', // Page title
+            ];
 
-            let scrapedDate = await page.evaluate(() => {
-                const dateElement = document.getElementById('display_actual_date');
-                return dateElement ? dateElement.innerText.trim() : null;
-            });
-
-            let scrapedPanelName = await page.evaluate(() => {
-                const scrapedPanelName = document.querySelectorAll('h6');
-                if (scrapedPanelName.length > 1) { // Multiple panels detected
-                    console.log("Multiple panels detected. Unable to fetch a unique panel name. Using default value.")
-                    return null;
+            for (const selector of titleSelectors) {
+                const element = document.querySelector(selector);
+                if (element && element.textContent.trim()) {
+                    return element.textContent.trim();
                 }
-                if (scrapedPanelName[0] && scrapedPanelName[0].innerText.trim() === '') {
-                    console.log("Empty panel name detected. Using default value.")
-                    return null;
-                }
-                return scrapedPanelName[0] ? scrapedPanelName[0].innerText.trim() : null;
-            });
-
-            if (scrapedPanelName && !scrapedDashboardName) {
-                console.log("Panel name fetched:", scrapedPanelName);
-                dashboardName = scrapedPanelName;
-                addRandomStr = false;
-            } else if (!scrapedDashboardName) {
-                console.log("Dashboard name not found. Using default value.");
-                addRandomStr = true;
-            } else {
-                console.log("Dashboard name fetched:", scrapedDashboardName);
-                dashboardName = scrapedDashboardName;
             }
+            return null;
+        });
 
-            if (scrapedPanelName && !scrapedDate) {
-                const urlParts = new URL(url);
-                const from = urlParts.searchParams.get('from');
-                const to = urlParts.searchParams.get('to');
-                if (from && to) {
-                    const fromDate = isNaN(from) ? from.replace(/[^\w\s-]/g, '_') : new Date(parseInt(from)).toISOString().split('T')[0];
-                    const toDate = isNaN(to) ? to.replace(/[^\w\s-]/g, '_') : new Date(parseInt(to)).toISOString().split('T')[0];
-                    date = `${fromDate}_to_${toDate}`;
-                } else {
-                    // using date in URL
-                    date = new Date().toISOString().split('T')[0];
-                }
-            } else if (!scrapedDate) {
-                console.log("Date not found. Using default value.");
-            } else {
-                console.log("Date fetched:", date);
-                date = scrapedDate;
-            }
+        if (dashboardTitle) {
+            dashboardName = dashboardTitle;
+            console.log("Dashboard name from page:", dashboardName);
         } else {
-            console.log("Extracting dashboard name and date from the URL...");
-            const urlParts = new URL(url);
+            // Fallback to URL path if title not found
             const pathSegments = urlParts.pathname.split('/');
-            dashboardName = pathSegments[pathSegments.length - 1] || dashboardName;
-            const from = urlParts.searchParams.get('from');
-            const to = urlParts.searchParams.get('to');
-            if (from && to) {
-                const fromDate = isNaN(from) ? from.replace(/[^\w\s-]/g, '_') : new Date(parseInt(from)).toISOString().split('T')[0];
-                const toDate = isNaN(to) ? to.replace(/[^\w\s-]/g, '_') : new Date(parseInt(to)).toISOString().split('T')[0];
-                date = `${fromDate}_to_${toDate}`;
-            } else {
-                date = new Date().toISOString().split('T')[0];
+            const dashboardIndex = pathSegments.findIndex(segment => segment === 'd');
+            if (dashboardIndex !== -1 && pathSegments[dashboardIndex + 2]) {
+                // Use the title part of the URL (after the UID)
+                dashboardName = decodeURIComponent(pathSegments[dashboardIndex + 2]);
+                console.log("Dashboard name from URL path:", dashboardName);
             }
-            console.log("Dashboard name fetched from URL:", dashboardName);
-            console.log("Trying to fetch the panel name from the page...")
-            let scrapedPanelName = await page.evaluate(() => {
-                const scrapedPanelName = document.querySelectorAll('h6');
-                console.log(scrapedPanelName)
-                if (scrapedPanelName.length > 1) { // Multiple panels detected
-                    console.log("Multiple panels detected. Unable to fetch a unique panel name. Using default value.")
-                    return null;
-                }
-                if (scrapedPanelName[0] && scrapedPanelName[0].innerText.trim() === '') {
-                    console.log("Empty panel name detected. Using default value.")
-                    return null;
-                }
-                return scrapedPanelName[0] ? scrapedPanelName[0].innerText.trim() : null;
-            });
-
-            if (scrapedPanelName) {
-                console.log("Panel name fetched:", scrapedPanelName);
-                dashboardName = scrapedPanelName;
-                addRandomStr = false;
-            }
-
-            console.log("Date fetched from URL:", date);
         }
 
-        outfile = `./output/${dashboardName.replace(/\s+/g, '_')}_${date.replace(/\s+/g, '_')}${addRandomStr ? '_' + Math.random().toString(36).substring(7) : ''}.pdf`;
+        // Extract time range from URL
+        const from = urlParts.searchParams.get('from');
+        const to = urlParts.searchParams.get('to');
+        if (from && to) {
+            date = `${from}_to_${to}`.replace(/[^\w\s-]/g, '_');
+        }
+
+        console.log("Time range:", date);
+
+        // Clean up the dashboard name and create the filename
+        dashboardName = dashboardName
+            .replace(/[^\w\s-]/g, '_') // Replace special chars with underscore
+            .replace(/\s+/g, '_') // Replace spaces with underscore
+            .toLowerCase(); // Convert to lowercase
+
+        outfile = `./output/${dashboardName}_${date}.pdf`;
 
         const loginPageDetected = await page.evaluate(() => {
             const resetPasswordButton = document.querySelector('a[href*="reset-email"]');
@@ -460,7 +418,7 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
             if (!fs.existsSync('./debug')) {
                 fs.mkdirSync('./debug');
             }
-            const filename = `./debug/debug_${dashboardName.replace(/\s+/g, '_')}_${date.replace(/\s+/g, '_')}${'_' + Math.random().toString(36).substring(7)}.html`;
+            const filename = `./debug/debug_${dashboardName}_${date}${'_' + Math.random().toString(36).substring(7)}.html`;
             fs.writeFileSync(filename, documentHTML);
             console.log("Debug HTML file saved at:", filename);
 
@@ -504,13 +462,49 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
         
         console.log("Total calculated height:", totalHeight);
         
-        // Set viewport higher than needed first to make sure all content loads
-        await page.setViewport({
-            width: width_px,
-            height: totalHeight,
-            deviceScaleFactor: 1,
-            isMobile: false
-        });
+        // Calculate maximum width that can fit on a single page
+        const maxPageWidth = width_px - 40; // Leave some margin
+        console.log("Maximum page width:", maxPageWidth);
+
+        // Adjust panel widths and create page breaks
+        await page.evaluate((maxPageWidth) => {
+            const panels = document.querySelectorAll('.panel-container');
+            let currentPageWidth = 0;
+            let currentPage = 1;
+
+            panels.forEach((panel, index) => {
+                if (panel) {
+                    const panelWidth = panel.offsetWidth;
+                    
+                    // Check if panel would exceed page width
+                    if (currentPageWidth + panelWidth > maxPageWidth) {
+                        // Create a page break
+                        const pageBreak = document.createElement('div');
+                        pageBreak.style.cssText = `
+                            page-break-before: always;
+                            break-before: page;
+                            width: 100%;
+                            height: 1px;
+                            clear: both;
+                        `;
+                        panel.parentNode.insertBefore(pageBreak, panel);
+                        
+                        // Reset current page width
+                        currentPageWidth = panelWidth;
+                        currentPage++;
+                    } else {
+                        currentPageWidth += panelWidth;
+                    }
+
+                    // Adjust panel width to fit within page
+                    panel.style.width = `${Math.min(panelWidth, maxPageWidth)}px`;
+                    panel.style.maxWidth = `${maxPageWidth}px`;
+                    panel.style.float = 'left';
+                    panel.style.marginRight = '20px';
+                    panel.style.marginBottom = '20px';
+                }
+            });
+        }, maxPageWidth);
 
         // Force all content to fill width
         await page.evaluate(() => {
