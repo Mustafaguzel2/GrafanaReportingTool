@@ -122,7 +122,7 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
         const logoPath = path.join(__dirname, '..', 'public', 'images', 'Reporting_A1_logo.png');
         const logoBase64 = fs.readFileSync(logoPath, { encoding: 'base64' });
         
-        await page.evaluate((logoBase64) => {
+        await page.evaluate((logoBase64, url) => {
             // Hide unwanted CSS elements first
             const hideSelectors = [
                 '.css-1r4g60',
@@ -157,44 +157,81 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
                 left: 0;
                 right: 0;
                 width: 100%;
-                height: 80px;
+                height: 100px;
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
-                padding: 10px 25px;
-                box-sizing: none;
+                padding: 20px 40px;
                 z-index: 1000;
+                margin-bottom: 20px;
             `;
             
             // Add date container to the left
             const dateContainer = document.createElement('div');
             dateContainer.style.cssText = `
-                font-family: Arial, sans-serif;
-                font-size: 16px;
-                color: #666;
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+                font-size: 18px;
+                font-weight: 500;
+                color: #464646;
             `;
             
-            const currentDate = new Date().toLocaleDateString('en-US', {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric'
-            });
+            // Extract from and to parameters from URL
+            const urlParams = new URL(url).searchParams;
+            const from = urlParams.get('from');
+            const to = urlParams.get('to');
             
-            dateContainer.textContent = currentDate;
+            // Format date with time range
+            let dateText = '';
+            if (from && to) {
+                const fromTimestamp = from.startsWith('now') ? Date.now() - (parseInt(from.match(/-(\d+)h/)?.[1] || 0) * 3600000) : parseInt(from);
+                const toTimestamp = to.startsWith('now') ? Date.now() : parseInt(to);
+                
+                const fromDate = new Date(fromTimestamp).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                
+                const toDate = new Date(toTimestamp).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                
+                dateText = `${fromDate} to ${toDate}`;
+            } else {
+                dateText = new Date().toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            }
+            
+            dateContainer.textContent = dateText;
             
             // Add logo container to the right
             const logoContainer = document.createElement('div');
             logoContainer.style.cssText = `
-                width: 75px;
-                height: auto;
+                width: 120px;
+                height: 60px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
             `;
             
             const logo = document.createElement('img');
             logo.src = `data:image/png;base64,${logoBase64}`;
             logo.style.cssText = `
-                width: 100%;
-                height: auto;
+                max-width: 100%;
+                max-height: 100%;
                 object-fit: contain;
+                object-position: center;
             `;
             
             // Assemble the header
@@ -209,13 +246,18 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
             const style = document.createElement('style');
             style.textContent = `
                 @media print {
+                    body {
+                        margin-top: 80px !important;
+                    }
                     .panel-container {
                         page-break-inside: avoid !important;
                         break-inside: avoid !important;
-                        margin-top: 40px !important;
+                        margin-top: 20px !important;
+                        margin-bottom: 40px !important;
                     }
                     .dashboard-container {
-                        padding-top: 80px !important;
+                        padding-top: 120px !important;
+                        margin-top: 20px !important;
                     }
                     .header-container {
                         position: fixed;
@@ -228,11 +270,11 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
                 }
             `;
             document.head.appendChild(style);
-        }, logoBase64);
+        }, logoBase64, url);
 
         // First, adjust the body and main container styles
         await page.evaluate(() => {
-            document.body.style.margin = '20px 10px 10px 10px';
+            document.body.style.margin = '10px 10px 10px 10px';
             document.body.style.padding = '0';
             document.body.style.width = '100%';
             document.body.style.maxWidth = '100%';
@@ -252,32 +294,28 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
                 dashContainer.style.width = '100%';
                 dashContainer.style.maxWidth = '100%';
                 dashContainer.style.margin = '0';
-                dashContainer.style.padding = '80px 0 20px 0'; // Add top padding for header
+                dashContainer.style.padding = '160px 40px 60px 40px'; // Increased top padding for header
                 dashContainer.style.display = 'flex';
                 dashContainer.style.flexDirection = 'column';
                 dashContainer.style.alignItems = 'center';
-                dashContainer.style.gap = '20px';
+                dashContainer.style.gap = '40px'; // Increased gap between panels
                 dashContainer.style.boxSizing = 'border-box';
                 dashContainer.style.position = 'relative';
             }
 
-            // Improve panel container styling with page-break-inside
+            // Improve panel container styling
             const panels = document.querySelectorAll('.panel-container');
             panels.forEach(panel => {
                 if (panel) {
-                    panel.style.width = '95%';
+                    panel.style.width = '100%';
                     panel.style.maxWidth = '1800px';
-                    panel.style.marginBottom = '20px';
-                    panel.style.marginLeft = 'auto';
-                    panel.style.marginRight = 'auto';
-                    panel.style.display = 'flex';
-                    panel.style.flexDirection = 'column';
-                    panel.style.alignItems = 'center';
-                    panel.style.justifyContent = 'center';
-                    panel.style.padding = '15px';
-                    panel.style.boxSizing = 'border-box';
-                    panel.style.pageBreakInside = 'avoid'; // Prevent panel splitting across pages
-                    panel.style.breakInside = 'avoid'; // Modern browsers
+                    panel.style.marginTop = '20px';
+                    panel.style.marginBottom = '40px';
+                    panel.style.padding = '25px';
+                    panel.style.pageBreakInside = 'avoid';
+                    panel.style.breakInside = 'avoid';
+                    panel.style.position = 'relative';
+                    panel.style.zIndex = '1';
                     
                     // Ensure panel content is properly sized
                     const panelContent = panel.querySelector('.panel-content');
@@ -285,14 +323,21 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
                         panelContent.style.width = '100%';
                         panelContent.style.height = 'auto';
                         panelContent.style.minHeight = '200px';
+                        panelContent.style.display = 'flex';
+                        panelContent.style.justifyContent = 'center';
+                        panelContent.style.alignItems = 'center';
+                        panelContent.style.margin = '20px 0';
                     }
 
-                    // Ensure charts and graphs take full width
-                    const charts = panel.querySelectorAll('.graph-panel, .panel-visualization');
-                    charts.forEach(chart => {
-                        if (chart) {
-                            chart.style.width = '100%';
-                            chart.style.maxWidth = '100%';
+                    // Improve visualization containers
+                    const visualizations = panel.querySelectorAll('.panel-visualization, .graph-panel');
+                    visualizations.forEach(viz => {
+                        if (viz) {
+                            viz.style.width = '100%';
+                            viz.style.height = 'auto';
+                            viz.style.minHeight = '300px';
+                            viz.style.margin = '15px 0';
+                            viz.style.padding = '15px';
                         }
                     });
                 }
