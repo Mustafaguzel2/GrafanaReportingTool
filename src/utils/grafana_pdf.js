@@ -339,44 +339,82 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     );
     console.log("Output file path:", outfile);
 
-    // Calculate exact content height
-    const totalHeight = await page.evaluate(() => {
-      const dashboard = document.querySelector(".dashboard-container");
-      if (!dashboard) {
-        return Math.max(
-          document.body.scrollHeight,
-          document.documentElement.scrollHeight,
-          document.body.offsetHeight,
-          document.documentElement.offsetHeight
-        );
+    // Calculate exact content dimensions based on panels
+    const dimensions = await page.evaluate(() => {
+      const panels = document.querySelectorAll(".panel-container");
+      
+      if (panels.length === 0) {
+        return {
+          width: document.body.scrollWidth,
+          height: Math.max(
+            document.body.scrollHeight,
+            document.documentElement.scrollHeight,
+            document.body.offsetHeight,
+            document.documentElement.offsetHeight
+          )
+        };
       }
 
-      const panels = document.querySelectorAll(".panel-container");
+      let minLeft = Infinity;
+      let maxRight = 0;
+      let minTop = Infinity;
       let maxBottom = 0;
 
       panels.forEach((panel) => {
-        const panelRect = panel.getBoundingClientRect();
-        const panelBottom = panelRect.top + panelRect.height;
-        if (panelBottom > maxBottom) {
-          maxBottom = panelBottom;
-        }
+        const rect = panel.getBoundingClientRect();
+        minLeft = Math.min(minLeft, rect.left);
+        maxRight = Math.max(maxRight, rect.right);
+        minTop = Math.min(minTop, rect.top);
+        maxBottom = Math.max(maxBottom, rect.bottom);
       });
 
-      return maxBottom;
+      // Add padding for header and some spacing
+      const headerHeight = 100;
+      minTop = Math.min(minTop, headerHeight);
+      
+      // Add some padding around the content
+      const padding = 40;
+      
+      // Calculate content height with constraints
+      const contentHeight = maxBottom - minTop;
+      
+      // If we have only a few panels, constrain height more aggressively
+      let finalHeight;
+      if (panels.length <= 2) {
+        // For smaller dashboards with few panels, add minimal padding
+        finalHeight = contentHeight + (headerHeight + padding);
+      } else {
+        // Adjust height based on content plus header
+        finalHeight = maxBottom + padding;
+      }
+      
+      return {
+        width: Math.min(document.body.scrollWidth, maxRight - minLeft + (padding * 2)),
+        height: finalHeight
+      };
     });
 
-    console.log("Calculated height:", totalHeight);
+    console.log("Calculated dimensions:", dimensions);
+    console.log("Number of panels detected:", await page.evaluate(() => document.querySelectorAll(".panel-container").length));
+
+    // Set viewport to match content
+    await page.setViewport({
+      width: Math.round(dimensions.width),
+      height: Math.round(dimensions.height),
+      deviceScaleFactor: 2,
+      isMobile: false,
+    });
 
     console.log("Generating PDF...");
     await page.pdf({
       path: outfile,
-      width: `${width_px}px`,
-      height: `${totalHeight}px`,
+      width: `${Math.round(dimensions.width)}px`,
+      height: `${Math.round(dimensions.height)}px`,
       printBackground: true,
       margin: { top: 0, right: 0, bottom: 0, left: 0 },
       preferCSSPageSize: false,
       scale: 1.0,
-      pageRanges: '1',
+      pageRanges: '1',  // Ensure only one page is generated
     });
     console.log(`PDF generated: ${outfile}`);
 
