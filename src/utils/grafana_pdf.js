@@ -13,6 +13,8 @@ let outfile = process.argv[4];
 
 const width_px = parseInt(process.env.PDF_WIDTH_PX, 10) || 1200;
 console.log("PDF width set to:", width_px);
+const height_px = parseInt(process.env.PDF_HEIGHT_PX, 10) || 800;
+console.log("PDF height set to:", height_px);
 
 const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
 
@@ -37,9 +39,13 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
         let finalUrl = url;
         if(process.env.FORCE_KIOSK_MODE === 'true') {
             console.log("Checking if kiosk mode is enabled.")
-            if (!finalUrl.includes('&kiosk')) {
-                console.log("Kiosk mode not enabled. Enabling it.")
-                finalUrl += '&kiosk=true';
+            const urlObj = new URL(finalUrl);
+            const kioskParam = urlObj.searchParams.get('kiosk');
+            
+            if (!kioskParam || kioskParam === '') {
+                console.log("Kiosk mode not enabled or empty. Enabling it.")
+                urlObj.searchParams.set('kiosk', 'true');
+                finalUrl = urlObj.toString();
             }
             console.log("Kiosk mode enabled.")
         }
@@ -49,6 +55,7 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
         const browser = await puppeteer.launch({
             executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
             headless: true,
+            ignoreHTTPSErrors: true,
             args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu']
         });
 
@@ -60,7 +67,7 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
 
         await page.setViewport({
             width: width_px,
-            height: 800,
+            height: height_px,
             deviceScaleFactor: 2,
             isMobile: false
         });
@@ -119,10 +126,10 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
             const logoContainer = document.createElement('div');
             logoContainer.style.cssText = `
                 position: fixed;
-                bottom: 20px;
-                right: 20px;
+                bottom: 15px;
+                right: 15px;
                 z-index: 9999;
-                width: 150px;
+                width: 100px;
                 height: auto;
             `;
             
@@ -136,10 +143,33 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
             
             logoContainer.appendChild(logo);
             document.body.appendChild(logoContainer);
+
+            // Add date container to bottom left
+            const dateContainer = document.createElement('div');
+            dateContainer.style.cssText = `
+                position: fixed;
+                bottom: 15px;
+                left: 15px;
+                z-index: 9999;
+                width: 200px;
+                text-align: center;
+                font-family: Arial, sans-serif;
+                font-size: 24px;
+                color: #666;
+                padding: 10px;
+                border-radius: 4px;
+            `;
+            
+            const currentDate = new Date().toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            
+            dateContainer.textContent = currentDate;
+            document.body.appendChild(dateContainer);
         }, logoBase64);
         
-        // Add a small delay to ensure logo is rendered
-        await page.waitForTimeout(500);
 
         // Hide unnecessary UI elements but preserve important dashboard components
         await page.evaluate(() => {
@@ -157,7 +187,9 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
             const hideSelectors = [
                 '.navbar', '.sidemenu', '.dashboard-settings', '.submenu-controls',
                 '.gf-form-inline', '.alert-rule-item__icon',
-                '.page-toolbar', '.footer'
+                '.page-toolbar', '.footer',
+                '.css-1bavtc9',
+                '.css-1r4g60'
             ];
             
             hideSelectors.forEach(selector => {
@@ -171,9 +203,13 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
             const panels = document.querySelectorAll('.panel-container');
             panels.forEach(panel => {
                 if (panel) {
-                    // Preserve the aspect ratio of panels
-                    panel.style.marginBottom = '15px';
+                    // Preserve the aspect ratio of panels and align with adjacent panels
+                    panel.style.marginBottom = '5px';
                     panel.style.overflow = 'visible'; // Ensure axes labels are visible
+                    panel.style.display = 'flex';
+                    panel.style.justifyContent = 'center'; // Center horizontally
+                    panel.style.alignItems = 'stretch'; // Stretch to match height
+                    panel.style.width = '100%'; // Full width
                     
                     // Make sure gauge and chart content is visible
                     const gaugeContent = panel.querySelectorAll('.gauge-value-container, .gauge-value');
@@ -200,7 +236,15 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
             if (dashContainer) {
                 dashContainer.style.maxWidth = '100%';
                 dashContainer.style.margin = '0 auto';
-                dashContainer.style.padding = '15px';
+                dashContainer.style.padding = '20px';
+                dashContainer.style.display = 'grid';
+                dashContainer.style.gridTemplateColumns = 'repeat(auto-fit, minmax(300px, 1fr))';
+                dashContainer.style.gap = '20px';
+                dashContainer.style.alignItems = 'center';
+                dashContainer.style.justifyContent = 'center';
+                dashContainer.style.position = 'relative';
+                dashContainer.style.left = '50%';
+                dashContainer.style.transform = 'translateX(-50%)';
             }
             
             // Ensure graph data is visible
@@ -403,12 +447,12 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
         await page.pdf({
             path: outfile,
             width: width_px + 'px',
-            height: totalHeight + 'px', // Use calculated height instead of fixed format
+            height: totalHeight + 'px',
             printBackground: true,
-            scale: 0.9,  // Less aggressive scaling to avoid cutting content
+            scale: 0.9,
             preferCSSPageSize: false,
             displayHeaderFooter: false,
-            margin: {top: 10, right: 10, bottom: 10, left: 10}
+            margin: {top: 0, right: 0, bottom: 5, left: 5}
         });
         console.log(`PDF generated: ${outfile}`);
 

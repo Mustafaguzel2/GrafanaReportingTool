@@ -7,7 +7,7 @@
     const pdfGeneration = true;
     const pdfGenerationServerUrl = 'http://localhost:3001/';
     /* Set your actual Grafana server URL and port - this should match GRAFANA_URL in .env */
-    const grafanaServerUrl = 'http://host.docker.internal:3000';
+    const grafanaServerUrl = 'http://localhost:3000';
     /* If your Grafana is running on a different host or port than the default localhost:3000,
        this will replace the host/port in the URL so the PDF exporter can access it */
     const redirectGrafanaRequests = true;
@@ -67,9 +67,13 @@
                             const response = await fetch(completeUrl, {
                                 method: 'POST',
                                 headers: {
-                                    'Content-Type': 'application/json'
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json'
                                 },
-                                body: JSON.stringify({url: url})
+                                body: JSON.stringify({
+                                    url: url,
+                                    grafanaUrl: window.location.origin
+                                })
                             });
 
                             if (response.ok) {

@@ -13,4 +13,4 @@ services:
       - PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
     ports:
       - "${EXPORT_SERVER_PORT:-3001}:${EXPORT_SERVER_PORT:-3001}"
-    command: npm run dev 
+    command: npm run start 

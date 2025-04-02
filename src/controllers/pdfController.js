@@ -19,19 +19,6 @@ const generatePdf = async (req, res) => {
             urlObj.hostname = 'host.docker.internal';
         }
 
-        // Forward the authentication cookies to the URL
-        if (req.grafanaCookies) {
-            // Extract grafana_session from cookies if present
-            const grafanaSession = req.grafanaCookies
-                .split(';')
-                .find(cookie => cookie.trim().startsWith('grafana_session='))
-                ?.split('=')[1];
-
-            if (grafanaSession) {
-                urlObj.searchParams.append('auth_token', grafanaSession);
-            }
-        }
-
         if (from && !urlObj.searchParams.has('from')) {
             urlObj.searchParams.append('from', from);
         }
@@ -44,6 +31,7 @@ const generatePdf = async (req, res) => {
 
         // Use the correct path for grafana_pdf.js
         const scriptPath = path.join(__dirname, '..', 'utils', 'grafana_pdf.js');
+        // Pass admin credentials from config
         const script = fork(scriptPath, [finalUrl, `${config.grafana.user}:${config.grafana.password}`]);
 
         script.on('message', (message) => {

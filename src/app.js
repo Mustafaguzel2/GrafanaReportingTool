@@ -19,21 +19,12 @@ app.use((req, res, next) => {
     });
     next();
 });
-
-// Handle preflight requests
-app.options('*', cors({
-    origin: true, // Allow any origin temporarily for debugging
-    credentials: true,
-    methods: ['GET', 'POST', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Cookie']
-}));
-
 // Main CORS configuration
 app.use(cors({
-    origin: true, // Allow any origin temporarily for debugging
+    origin: ['http://zabbixreporting.a1.mk:8080', 'https://zabbixreporting.a1.mk', 'http://localhost:3000'],
     credentials: true,
     methods: ['GET', 'POST', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Cookie']
+    allowedHeaders: ['Content-Type', 'Cookie', 'Accept']
 }));
 
 app.use(express.json());
