@@ -118,18 +118,74 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
             }
         });
         
-        // Add logo to the bottom right corner
+        // Add header with logo and date to the document
         const logoPath = path.join(__dirname, '..', 'public', 'images', 'Reporting_A1_logo.png');
         const logoBase64 = fs.readFileSync(logoPath, { encoding: 'base64' });
         
         await page.evaluate((logoBase64) => {
+            // Hide unwanted CSS elements first
+            const hideSelectors = [
+                '.css-1r4g60',
+                '.css-wmojnn',
+                '.css-8qah51',
+                '.css-1bavtc9',
+                '.navbar',
+                '.sidemenu',
+                '.dashboard-settings',
+                '.submenu-controls',
+                '.gf-form-inline',
+                '.alert-rule-item__icon',
+                '.page-toolbar',
+                '.footer'
+            ];
+            
+            hideSelectors.forEach(selector => {
+                const elements = document.querySelectorAll(selector);
+                elements.forEach(el => {
+                    if (el) {
+                        el.style.display = 'none';
+                        el.style.visibility = 'hidden';
+                    }
+                });
+            });
+
+            // Create a header container
+            const headerContainer = document.createElement('div');
+            headerContainer.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                width: 100%;
+                height: 80px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 10px 25px;
+                box-sizing: none;
+                z-index: 1000;
+            `;
+            
+            // Add date container to the left
+            const dateContainer = document.createElement('div');
+            dateContainer.style.cssText = `
+                font-family: Arial, sans-serif;
+                font-size: 16px;
+                color: #666;
+            `;
+            
+            const currentDate = new Date().toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            
+            dateContainer.textContent = currentDate;
+            
+            // Add logo container to the right
             const logoContainer = document.createElement('div');
             logoContainer.style.cssText = `
-                position: fixed;
-                bottom: 15px;
-                right: 15px;
-                z-index: 9999;
-                width: 100px;
+                width: 75px;
                 height: auto;
             `;
             
@@ -141,118 +197,104 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
                 object-fit: contain;
             `;
             
+            // Assemble the header
             logoContainer.appendChild(logo);
-            document.body.appendChild(logoContainer);
+            headerContainer.appendChild(dateContainer);
+            headerContainer.appendChild(logoContainer);
+            
+            // Add the header to the document
+            document.body.insertBefore(headerContainer, document.body.firstChild);
 
-            // Add date container to bottom left
-            const dateContainer = document.createElement('div');
-            dateContainer.style.cssText = `
-                position: fixed;
-                bottom: 15px;
-                left: 15px;
-                z-index: 9999;
-                width: 200px;
-                text-align: center;
-                font-family: Arial, sans-serif;
-                font-size: 24px;
-                color: #666;
-                padding: 10px;
-                border-radius: 4px;
+            // Add page break styles
+            const style = document.createElement('style');
+            style.textContent = `
+                @media print {
+                    .panel-container {
+                        page-break-inside: avoid !important;
+                        break-inside: avoid !important;
+                        margin-top: 40px !important;
+                    }
+                    .dashboard-container {
+                        padding-top: 80px !important;
+                    }
+                    .header-container {
+                        position: fixed;
+                        top: 0;
+                        left: 0;
+                        right: 0;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                    }
+                }
             `;
-            
-            const currentDate = new Date().toLocaleDateString('en-US', {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric'
-            });
-            
-            dateContainer.textContent = currentDate;
-            document.body.appendChild(dateContainer);
+            document.head.appendChild(style);
         }, logoBase64);
-        
 
-        // Hide unnecessary UI elements but preserve important dashboard components
+        // First, adjust the body and main container styles
         await page.evaluate(() => {
-            // Hide info corners, resize handles and any other UI clutter
-            let infoCorners = document.getElementsByClassName('panel-info-corner');
-            for (let el of infoCorners) {
-                el.hidden = true;
+            document.body.style.margin = '20px 10px 10px 10px';
+            document.body.style.padding = '0';
+            document.body.style.width = '100%';
+            document.body.style.maxWidth = '100%';
+            document.body.style.overflow = 'hidden';
+
+            // Adjust any main wrapper if present
+            const mainWrapper = document.querySelector('.main-view');
+            if (mainWrapper) {
+                mainWrapper.style.margin = '0';
+                mainWrapper.style.padding = '0';
+                mainWrapper.style.width = '100%';
+                mainWrapper.style.maxWidth = '100%';
             }
-            let resizeHandles = document.getElementsByClassName('react-resizable-handle');
-            for (let el of resizeHandles) {
-                el.hidden = true;
+
+            const dashContainer = document.querySelector('.dashboard-container');
+            if (dashContainer) {
+                dashContainer.style.width = '100%';
+                dashContainer.style.maxWidth = '100%';
+                dashContainer.style.margin = '0';
+                dashContainer.style.padding = '80px 0 20px 0'; // Add top padding for header
+                dashContainer.style.display = 'flex';
+                dashContainer.style.flexDirection = 'column';
+                dashContainer.style.alignItems = 'center';
+                dashContainer.style.gap = '20px';
+                dashContainer.style.boxSizing = 'border-box';
+                dashContainer.style.position = 'relative';
             }
-            
-            // Hide only non-essential UI elements
-            const hideSelectors = [
-                '.navbar', '.sidemenu', '.dashboard-settings', '.submenu-controls',
-                '.gf-form-inline', '.alert-rule-item__icon',
-                '.page-toolbar', '.footer',
-                '.css-1bavtc9',
-                '.css-1r4g60'
-            ];
-            
-            hideSelectors.forEach(selector => {
-                const elements = document.querySelectorAll(selector);
-                elements.forEach(el => {
-                    if (el) el.style.display = 'none';
-                });
-            });
-            
-            // Preserve layout but make it more compact
+
+            // Improve panel container styling with page-break-inside
             const panels = document.querySelectorAll('.panel-container');
             panels.forEach(panel => {
                 if (panel) {
-                    // Preserve the aspect ratio of panels and align with adjacent panels
-                    panel.style.marginBottom = '5px';
-                    panel.style.overflow = 'visible'; // Ensure axes labels are visible
+                    panel.style.width = '95%';
+                    panel.style.maxWidth = '1800px';
+                    panel.style.marginBottom = '20px';
+                    panel.style.marginLeft = 'auto';
+                    panel.style.marginRight = 'auto';
                     panel.style.display = 'flex';
-                    panel.style.justifyContent = 'center'; // Center horizontally
-                    panel.style.alignItems = 'stretch'; // Stretch to match height
-                    panel.style.width = '100%'; // Full width
+                    panel.style.flexDirection = 'column';
+                    panel.style.alignItems = 'center';
+                    panel.style.justifyContent = 'center';
+                    panel.style.padding = '15px';
+                    panel.style.boxSizing = 'border-box';
+                    panel.style.pageBreakInside = 'avoid'; // Prevent panel splitting across pages
+                    panel.style.breakInside = 'avoid'; // Modern browsers
                     
-                    // Make sure gauge and chart content is visible
-                    const gaugeContent = panel.querySelectorAll('.gauge-value-container, .gauge-value');
-                    gaugeContent.forEach(el => {
-                        if (el) {
-                            el.style.visibility = 'visible';
-                            el.style.opacity = '1';
+                    // Ensure panel content is properly sized
+                    const panelContent = panel.querySelector('.panel-content');
+                    if (panelContent) {
+                        panelContent.style.width = '100%';
+                        panelContent.style.height = 'auto';
+                        panelContent.style.minHeight = '200px';
+                    }
+
+                    // Ensure charts and graphs take full width
+                    const charts = panel.querySelectorAll('.graph-panel, .panel-visualization');
+                    charts.forEach(chart => {
+                        if (chart) {
+                            chart.style.width = '100%';
+                            chart.style.maxWidth = '100%';
                         }
                     });
-                    
-                    // Ensure axis labels are visible
-                    const axisLabels = panel.querySelectorAll('.axis-labels, .flot-x-axis, .flot-y-axis');
-                    axisLabels.forEach(el => {
-                        if (el) {
-                            el.style.visibility = 'visible';
-                            el.style.opacity = '1';
-                        }
-                    });
-                }
-            });
-            
-            // Make sure the dashboard container maintains proper aspect ratio
-            const dashContainer = document.querySelector('.dashboard-container');
-            if (dashContainer) {
-                dashContainer.style.maxWidth = '100%';
-                dashContainer.style.margin = '0 auto';
-                dashContainer.style.padding = '20px';
-                dashContainer.style.display = 'grid';
-                dashContainer.style.gridTemplateColumns = 'repeat(auto-fit, minmax(300px, 1fr))';
-                dashContainer.style.gap = '20px';
-                dashContainer.style.alignItems = 'center';
-                dashContainer.style.justifyContent = 'center';
-                dashContainer.style.position = 'relative';
-                dashContainer.style.left = '50%';
-                dashContainer.style.transform = 'translateX(-50%)';
-            }
-            
-            // Ensure graph data is visible
-            const graphContent = document.querySelectorAll('.graph-panel, .flot-base, .flot-text, .graph-legend');
-            graphContent.forEach(el => {
-                if (el) {
-                    el.style.visibility = 'visible';
-                    el.style.opacity = '1';
                 }
             });
         });
@@ -421,26 +463,52 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
         await page.setViewport({
             width: width_px,
             height: totalHeight,
-            deviceScaleFactor: 2,
+            deviceScaleFactor: 1,
             isMobile: false
         });
-        
-        // Another scroll to ensure all content is loaded with new viewport
-        await page.evaluate(async () => {
-            const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-            
-            // Force all charts to render by triggering resize events
-            window.dispatchEvent(new Event('resize'));
-            // Scroll through the page again more slowly
-            const fullHeight = document.documentElement.scrollHeight;
-            const scrollStep = 100;
-            for (let i = 0; i < fullHeight; i += scrollStep) {
-                window.scrollTo(0, i);
-                await sleep(50);
-            }
-            
-            // Back to top
-            window.scrollTo(0, 0);
+
+        // Force all content to fill width
+        await page.evaluate(() => {
+            document.body.style.width = '100vw';
+            document.body.style.margin = '0';
+            document.body.style.padding = '0';
+            document.body.style.overflow = 'hidden';
+
+            // Force all major containers to full width
+            const containers = document.querySelectorAll('.dashboard-container, .main-view, .scrollbar-view, .dashboard-scroll');
+            containers.forEach(container => {
+                if (container) {
+                    container.style.width = '100vw';
+                    container.style.maxWidth = '100vw';
+                    container.style.margin = '0';
+                    container.style.padding = '0';
+                    container.style.left = '0';
+                    container.style.right = '0';
+                    container.style.position = 'relative';
+                    container.style.transform = 'none';
+                }
+            });
+
+            // Adjust all panels
+            const panels = document.querySelectorAll('.panel-container');
+            panels.forEach(panel => {
+                if (panel) {
+                    panel.style.width = '100%';
+                    panel.style.maxWidth = 'none';
+                    panel.style.margin = '10px 0';
+                    panel.style.padding = '10px';
+                    panel.style.boxSizing = 'border-box';
+                    
+                    // Force all visualizations to full width
+                    const visualizations = panel.querySelectorAll('.panel-visualization, .graph-panel, .panel-content');
+                    visualizations.forEach(viz => {
+                        if (viz) {
+                            viz.style.width = '100%';
+                            viz.style.maxWidth = 'none';
+                        }
+                    });
+                }
+            });
         });
 
         console.log("Generating PDF...");
@@ -449,10 +517,15 @@ const auth_header = 'Basic ' + Buffer.from(auth_string).toString('base64');
             width: width_px + 'px',
             height: totalHeight + 'px',
             printBackground: true,
-            scale: 0.9,
-            preferCSSPageSize: false,
+            scale: 1.0,
+            preferCSSPageSize: true,
             displayHeaderFooter: false,
-            margin: {top: 0, right: 0, bottom: 5, left: 5}
+            margin: {
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0
+            }
         });
         console.log(`PDF generated: ${outfile}`);
 
