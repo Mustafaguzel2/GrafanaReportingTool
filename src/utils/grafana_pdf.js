@@ -203,7 +203,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       const bottomPadding = 50; // Extra space at bottom
       
       // Calculate final height to include all content
-      const finalHeight = maxBottom + bottomPadding;
+      const finalHeight = maxBottom + bottomPadding + '50px';
       
       // Get window width to ensure no horizontal cuts
       const windowWidth = window.innerWidth;
@@ -279,11 +279,11 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
                 top: 0;
                 left: 0;
                 width: 100%;
-                height: 100px;
+                height: 60px;
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
-                padding: 30px;
+                padding: 30px 30px 0 30px;
                 z-index: 1000;
                 box-sizing: border-box;
             `;
@@ -391,7 +391,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
                 @media print {
                     html, body {
                         margin: 0 !important;
-                        padding-top: 100px !important;
+                        padding-top: 50px !important;
                         padding-left: 0 !important;
                         padding-right: 0 !important;
                         width: 100% !important;
@@ -421,7 +421,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
                         top: 0 !important;
                         left: 0 !important;
                         right: 0 !important;
-                        height: 100px !important;
+                        height: 50px !important;
                         -webkit-print-color-adjust: exact !important;
                         print-color-adjust: exact !important;
                     }
@@ -437,7 +437,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
                 }
                 html, body {
                     margin: 0 !important;
-                    padding: 100px 0 0 0 !important;
+                    padding: 50px 0 0 0 !important;
                     width: 100% !important;
                     max-width: 100% !important;
                     overflow-x: hidden !important;
@@ -456,7 +456,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         
         document.body.style.width = "100%";
         document.body.style.margin = "0";
-        document.body.style.padding = "100px 0 0 0";
+        document.body.style.padding = "50px 0 0 0";
         document.body.style.overflow = "visible";
         document.body.style.overflowX = "hidden";
 
