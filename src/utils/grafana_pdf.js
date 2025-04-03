@@ -12,6 +12,13 @@ const url = process.argv[2];
 const auth_string = process.argv[3];
 let outfile = process.argv[4] || "./output/default_dashboard.pdf"; // Fallback if undefined
 
+// Ensure the output directory exists
+const outputDir = path.dirname(outfile);
+if (!fs.existsSync(outputDir)) {
+  fs.mkdirSync(outputDir, { recursive: true });
+  console.log(`Created output directory: ${outputDir}`);
+}
+
 const width_px = parseInt(process.env.PDF_WIDTH_PX, 10) || 1200;
 console.log("PDF width set to:", width_px);
 const height_px = parseInt(process.env.PDF_HEIGHT_PX, 10) || 800; // Initial viewport height
@@ -326,12 +333,6 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       urlParts.searchParams.get("to") || "now"
     }`.replace(/[^\w-]/g, "_");
 
-    // Ensure the output directory exists
-    const outputDir = "./output";
-    if (!fs.existsSync(outputDir)) {
-      fs.mkdirSync(outputDir, { recursive: true });
-    }
-
     // Reassign outfile with a proper path
     outfile = path.join(
       outputDir,
@@ -339,11 +340,26 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     );
     console.log("Output file path:", outfile);
 
-    // Calculate exact content dimensions based on panels
+    // Calculate exact content dimensions based on dashboard content
     const dimensions = await page.evaluate(() => {
+      // Get dashboard container or fall back to body
+      const dashboard = document.querySelector(".react-grid-layout") || 
+                        document.querySelector(".dashboard-container") || 
+                        document.querySelector(".dashboard");
+      
+      if (!dashboard) {
+        console.log("Dashboard container not found, using document body");
+        return {
+          width: document.body.scrollWidth,
+          height: document.body.scrollHeight
+        };
+      }
+      
       const panels = document.querySelectorAll(".panel-container");
+      console.log(`Found ${panels.length} panels to calculate dimensions`);
       
       if (panels.length === 0) {
+        console.log("No panels found, using document dimensions");
         return {
           width: document.body.scrollWidth,
           height: Math.max(
@@ -355,54 +371,55 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         };
       }
 
-      let minLeft = Infinity;
-      let maxRight = 0;
-      let minTop = Infinity;
+      // Find the furthest bottom edge of all panels
       let maxBottom = 0;
-
       panels.forEach((panel) => {
         const rect = panel.getBoundingClientRect();
-        minLeft = Math.min(minLeft, rect.left);
-        maxRight = Math.max(maxRight, rect.right);
-        minTop = Math.min(minTop, rect.top);
-        maxBottom = Math.max(maxBottom, rect.bottom);
+        const bottom = rect.bottom + window.scrollY;
+        maxBottom = Math.max(maxBottom, bottom);
+        console.log(`Panel at bottom: ${bottom}px`);
       });
 
-      // Add padding for header and some spacing
+      // Account for header and padding
       const headerHeight = 100;
-      minTop = Math.min(minTop, headerHeight);
+      const bottomPadding = 50; // Extra space at bottom
       
-      // Add some padding around the content
-      const padding = 40;
+      // Calculate final height to include all content
+      const finalHeight = maxBottom + bottomPadding;
       
-      // Calculate content height with constraints
-      const contentHeight = maxBottom - minTop;
+      // Get dashboard width (use max panel width if available)
+      let dashboardWidth = dashboard.scrollWidth;
       
-      // If we have only a few panels, constrain height more aggressively
-      let finalHeight;
-      if (panels.length <= 2) {
-        // For smaller dashboards with few panels, add minimal padding
-        finalHeight = contentHeight + (headerHeight + padding);
-      } else {
-        // Adjust height based on content plus header
-        finalHeight = maxBottom + padding;
-      }
+      console.log(`Calculated dimensions - Width: ${dashboardWidth}px, Height: ${finalHeight}px`);
       
       return {
-        width: Math.min(document.body.scrollWidth, maxRight - minLeft + (padding * 2)),
+        width: dashboardWidth,
         height: finalHeight
       };
     });
 
     console.log("Calculated dimensions:", dimensions);
-    console.log("Number of panels detected:", await page.evaluate(() => document.querySelectorAll(".panel-container").length));
-
-    // Set viewport to match content
+    
+    // Set viewport to match content dimensions
     await page.setViewport({
       width: Math.round(dimensions.width),
       height: Math.round(dimensions.height),
       deviceScaleFactor: 2,
       isMobile: false,
+    });
+
+    // Perform a final scroll through to ensure all content is rendered
+    await page.evaluate(async () => {
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const scrollable = document.querySelector(".scrollbar-view") || document.body;
+      
+      // Scroll to bottom to ensure all content is loaded
+      scrollable.scrollTo(0, scrollable.scrollHeight);
+      await sleep(1000);
+      
+      // Scroll back to top
+      scrollable.scrollTo(0, 0);
+      await sleep(500);
     });
 
     console.log("Generating PDF...");
