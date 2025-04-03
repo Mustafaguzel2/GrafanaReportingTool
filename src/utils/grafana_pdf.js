@@ -86,6 +86,26 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     await page.goto(finalUrl, { waitUntil: "networkidle0" });
     console.log("Page loaded...");
 
+    // Remove Grafana padding and apply full width
+    await page.evaluate(() => {
+      document.body.style.margin = '0';
+      document.body.style.padding = '0';
+      
+      // Remove default grafana padding
+      const grafanaApp = document.querySelector('.grafana-app');
+      if (grafanaApp) {
+        grafanaApp.style.padding = '0';
+      }
+      
+      // Ensure all containers are full width
+      const containers = document.querySelectorAll('.dashboard-container, .react-grid-layout');
+      containers.forEach(container => {
+        container.style.width = '100%';
+        container.style.margin = '0';
+        container.style.padding = '0';
+      });
+    });
+
     const panelCount = await page.evaluate(() => {
       return document.querySelectorAll(".panel-container").length;
     });
@@ -108,206 +128,6 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       }
       scrollable.scrollTo(0, 0);
       await sleep(500);
-    });
-
-    // Add header
-    const logoPath = path.join(
-      __dirname,
-      "..",
-      "public",
-      "images",
-      "Reporting_A1_logo.png"
-    );
-    const logoBase64 = fs.readFileSync(logoPath, { encoding: "base64" });
-
-    await page.evaluate(
-      (logoBase64, url) => {
-        const hideSelectors = [
-          ".css-1r4g60",
-          ".css-wmojnn",
-          ".css-8qah51",
-          ".css-1bavtc9",
-          ".navbar",
-          ".sidemenu",
-          ".dashboard-settings",
-          ".submenu-controls",
-          ".gf-form-inline",
-          ".alert-rule-item__icon",
-          ".page-toolbar",
-          ".footer",
-        ];
-
-        hideSelectors.forEach((selector) => {
-          document.querySelectorAll(selector).forEach((el) => {
-            el.style.display = "none";
-          });
-        });
-
-        const header = document.createElement("div");
-        header.style.cssText = `
-                position: fixed;
-                top: 0;
-                left: 0;
-                width: 100%;
-                height: 100px;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                padding: 30px;
-                z-index: 1000;
-            `;
-
-        const dateDiv = document.createElement("div");
-        dateDiv.style.cssText = `
-                font-size: 22px;
-                font-weight: 500;
-                color: #464646;
-            `;
-
-        // Improved date handling
-        const urlParams = new URL(url).searchParams;
-        let from = urlParams.get("from");
-        let to = urlParams.get("to");
-        let dateText = "";
-
-        const parseGrafanaTime = (timeStr) => {
-          if (!timeStr) return new Date();
-          if (timeStr === "now") return new Date();
-          if (timeStr.startsWith("now-")) {
-            const match = timeStr.match(/now-(\d+)([smhdwMy])/);
-            if (match) {
-              const value = parseInt(match[1], 10);
-              const unit = match[2];
-              const now = new Date();
-              if (unit === "s") now.setSeconds(now.getSeconds() - value);
-              if (unit === "m") now.setMinutes(now.getMinutes() - value);
-              if (unit === "h") now.setHours(now.getHours() - value);
-              if (unit === "d") now.setDate(now.getDate() - value);
-              if (unit === "w") now.setDate(now.getDate() - value * 7);
-              if (unit === "M") now.setMonth(now.getMonth() - value);
-              if (unit === "y") now.setFullYear(now.getFullYear() - value);
-              return now;
-            }
-          }
-          const timestamp = parseInt(timeStr, 10);
-          return isNaN(timestamp) ? new Date() : new Date(timestamp);
-        };
-
-        if (from && to) {
-          const fromDate = parseGrafanaTime(from);
-          const toDate = parseGrafanaTime(to);
-          dateText = `${fromDate.toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          })} to ${toDate.toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}`;
-        } else {
-          dateText = new Date().toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          });
-        }
-
-        dateDiv.textContent = dateText;
-
-        const logo = document.createElement("img");
-        logo.src = `data:image/png;base64,${logoBase64}`;
-        logo.style.cssText = `
-                max-width: 120px;
-                max-height: 60px;
-            `;
-
-        header.appendChild(dateDiv);
-        header.appendChild(logo);
-        document.body.prepend(header);
-
-        const style = document.createElement("style");
-        style.textContent = `
-                @media print {
-                    body {
-                        margin: 0;
-                        padding-top: 100px;
-                    }
-                    .panel-container {
-                        page-break-inside: avoid;
-                        break-inside: avoid;
-                        margin: 10px 0;
-                    }
-                    .dashboard-container {
-                        padding: 0 20px;
-                        margin: 0;
-                    }
-                    .header {
-                        position: fixed;
-                        top: 0;
-                        left: 0;
-                        right: 0;
-                        height: 100px;
-                        -webkit-print-color-adjust: exact;
-                        print-color-adjust: exact;
-                    }
-                }
-                body {
-                    margin: 0;
-                    padding: 100px 0 0 0;
-                    overflow: hidden;
-                }
-            `;
-        document.head.appendChild(style);
-      },
-      logoBase64,
-      url
-    );
-
-    // Optimize layout for PDF
-    await page.evaluate(() => {
-      document.body.style.width = "100%";
-      document.body.style.margin = "0";
-      document.body.style.padding = "100px 0 0 0";
-      document.body.style.overflow = "visible";
-
-      const style = document.createElement("style");
-      style.textContent = `
-        @page {
-          size: ${document.body.scrollWidth}px ${document.body.scrollHeight}px;
-          margin: 0;
-        }
-      `;
-      document.head.appendChild(style);
-
-      const dashboard = document.querySelector(".dashboard-container");
-      if (dashboard) {
-        dashboard.style.width = "100%";
-        dashboard.style.padding = "0 20px";
-        dashboard.style.boxSizing = "border-box";
-        dashboard.style.position = "relative";
-      }
-
-      const panels = document.querySelectorAll(".panel-container");
-      panels.forEach((panel) => {
-        panel.style.width = "100%";
-        panel.style.maxWidth = "100%";
-        panel.style.margin = "10px 0";
-        panel.style.padding = "10px";
-        panel.style.boxSizing = "border-box";
-
-        const content = panel.querySelector(".panel-content");
-        if (content) {
-          content.style.width = "100%";
-          content.style.height = "auto";
-        }
-      });
     });
 
     // Get dashboard name and generate filename
@@ -339,7 +159,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       `${dashboardName.replace(/[^\w-]/g, "_").toLowerCase()}_${date}.pdf`
     );
     console.log("Output file path:", outfile);
-
+    
     // Calculate exact content dimensions based on dashboard content
     const dimensions = await page.evaluate(() => {
       // Get dashboard container or fall back to body
@@ -380,20 +200,18 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         console.log(`Panel at bottom: ${bottom}px`);
       });
 
-      // Account for header and padding
-      const headerHeight = 100;
       const bottomPadding = 50; // Extra space at bottom
       
       // Calculate final height to include all content
       const finalHeight = maxBottom + bottomPadding;
       
-      // Get dashboard width (use max panel width if available)
-      let dashboardWidth = dashboard.scrollWidth;
+      // Get window width to ensure no horizontal cuts
+      const windowWidth = window.innerWidth;
       
-      console.log(`Calculated dimensions - Width: ${dashboardWidth}px, Height: ${finalHeight}px`);
+      console.log(`Calculated dimensions - Width: ${windowWidth}px, Height: ${finalHeight}px`);
       
       return {
-        width: dashboardWidth,
+        width: windowWidth,
         height: finalHeight
       };
     });
@@ -421,6 +239,305 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       scrollable.scrollTo(0, 0);
       await sleep(500);
     });
+    
+    // Add header
+    const logoPath = path.join(
+      __dirname,
+      "..",
+      "public",
+      "images",
+      "Reporting_A1_logo.png"
+    );
+    const logoBase64 = fs.readFileSync(logoPath, { encoding: "base64" });
+
+    await page.evaluate(
+      (logoBase64, url, dashboardName) => {
+        const hideSelectors = [
+          ".css-1r4g60",
+          ".css-wmojnn",
+          ".css-8qah51",
+          ".css-1bavtc9",
+          ".navbar",
+          ".sidemenu",
+          ".dashboard-settings",
+          ".submenu-controls",
+          ".gf-form-inline",
+          ".alert-rule-item__icon",
+          ".page-toolbar",
+          ".footer",
+        ];
+
+        hideSelectors.forEach((selector) => {
+          document.querySelectorAll(selector).forEach((el) => {
+            el.style.display = "none";
+          });
+        });
+
+        const header = document.createElement("div");
+        header.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 30px;
+                z-index: 1000;
+                box-sizing: border-box;
+            `;
+
+        // Create container for dashboard title and date
+        const infoContainer = document.createElement("div");
+        infoContainer.style.cssText = `
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 5px;
+            `;
+
+        // Add dashboard title
+        const titleDiv = document.createElement("div");
+        titleDiv.style.cssText = `
+                font-size: 24px;
+                font-weight: 600;
+                color: #333333;
+            `;
+        titleDiv.textContent = dashboardName;
+
+        const dateDiv = document.createElement("div");
+        dateDiv.style.cssText = `
+                font-size: 20px;
+                font-weight: 500;
+                color: #464646;
+            `;
+
+        // Improved date handling
+        const urlParams = new URL(url).searchParams;
+        let from = urlParams.get("from");
+        let to = urlParams.get("to");
+        let dateText = "";
+
+        const parseGrafanaTime = (timeStr) => {
+          if (!timeStr) return new Date();
+          if (timeStr === "now") return new Date();
+          if (timeStr.startsWith("now-")) {
+            const match = timeStr.match(/now-(\d+)([smhdwMy])/);
+            if (match) {
+              const value = parseInt(match[1], 10);
+              const unit = match[2];
+              const now = new Date();
+              if (unit === "s") now.setSeconds(now.getSeconds() - value);
+              if (unit === "m") now.setMinutes(now.getMinutes() - value);
+              if (unit === "h") now.setHours(now.getHours() - value);
+              if (unit === "d") now.setDate(now.getDate() - value);
+              if (unit === "w") now.setDate(now.getDate() - value * 7);
+              if (unit === "M") now.setMonth(now.getMonth() - value);
+              if (unit === "y") now.setFullYear(now.getFullYear() - value);
+              return now;
+            }
+          }
+          const timestamp = parseInt(timeStr, 10);
+          return isNaN(timestamp) ? new Date() : new Date(timestamp);
+        };
+
+        if (from && to) {
+          const fromDate = parseGrafanaTime(from);
+          const toDate = parseGrafanaTime(to);
+          
+          // Use Macedonia locale (mk-MK) with Europe/Skopje timezone
+          const dateOptions = {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            timeZone: "Europe/Skopje"
+          };
+          
+          dateText = `${fromDate.toLocaleString("en-US", dateOptions)} to ${toDate.toLocaleString("en-US", dateOptions)}`;
+        } else {
+          // Use Macedonia locale (mk-MK) with Europe/Skopje timezone for current date
+          dateText = new Date().toLocaleString("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            timeZone: "Europe/Skopje"
+          });
+        }
+
+        dateDiv.textContent = dateText;
+
+        // Add title and date to the info container
+        infoContainer.appendChild(titleDiv);
+        infoContainer.appendChild(dateDiv);
+
+        const logo = document.createElement("img");
+        logo.src = `data:image/png;base64,${logoBase64}`;
+        logo.style.cssText = `
+                max-width: 120px;
+                max-height: 60px;
+            `;
+
+        header.appendChild(infoContainer);
+        header.appendChild(logo);
+        document.body.prepend(header);
+
+        const style = document.createElement("style");
+        style.textContent = `
+                @media print {
+                    html, body {
+                        margin: 0 !important;
+                        padding-top: 100px !important;
+                        padding-left: 0 !important;
+                        padding-right: 0 !important;
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        overflow-x: hidden !important;
+                    }
+                    * {
+                        box-sizing: border-box !important;
+                    }
+                    .panel-container {
+                        page-break-inside: avoid !important;
+                        break-inside: avoid !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        width: 100% !important;
+                        max-width: 100% !important;
+                    }
+                    .dashboard-container, .grafana-app, .main-view, .scroll-canvas {
+                        padding: 0 !important;
+                        margin: 0 !important;
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        overflow-x: hidden !important;
+                    }
+                    .header {
+                        position: fixed !important;
+                        top: 0 !important;
+                        left: 0 !important;
+                        right: 0 !important;
+                        height: 100px !important;
+                        -webkit-print-color-adjust: exact !important;
+                        print-color-adjust: exact !important;
+                    }
+                    .react-grid-layout {
+                        width: 100% !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                    }
+                    .react-grid-item {
+                        margin: 0 !important;
+                        padding: 0 !important;
+                    }
+                }
+                html, body {
+                    margin: 0 !important;
+                    padding: 100px 0 0 0 !important;
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    overflow-x: hidden !important;
+                }
+                * {
+                    box-sizing: border-box !important;
+                }
+            `;
+        document.head.appendChild(style);
+        
+        // Optimize layout for PDF
+        document.documentElement.style.width = "100%";
+        document.documentElement.style.margin = "0";
+        document.documentElement.style.padding = "0";
+        document.documentElement.style.overflow = "hidden";
+        
+        document.body.style.width = "100%";
+        document.body.style.margin = "0";
+        document.body.style.padding = "100px 0 0 0";
+        document.body.style.overflow = "visible";
+        document.body.style.overflowX = "hidden";
+
+        const pageStyle = document.createElement("style");
+        pageStyle.textContent = `
+          @page {
+            size: ${document.body.scrollWidth}px ${document.body.scrollHeight}px;
+            margin: 0;
+            padding: 0;
+          }
+        `;
+        document.head.appendChild(pageStyle);
+
+        // Target all possible containers
+        const containers = document.querySelectorAll(".dashboard-container, .grafana-app, .main-view, .scroll-canvas, .view");
+        containers.forEach(container => {
+          if (container) {
+            container.style.width = "100%";
+            container.style.maxWidth = "100%";
+            container.style.padding = "0";
+            container.style.margin = "0";
+            container.style.boxSizing = "border-box";
+            container.style.overflowX = "hidden";
+          }
+        });
+
+        const dashboard = document.querySelector(".dashboard-container");
+        if (dashboard) {
+          dashboard.style.width = "100%";
+          dashboard.style.padding = "0";
+          dashboard.style.margin = "0";
+          dashboard.style.boxSizing = "border-box";
+          dashboard.style.position = "relative";
+          dashboard.style.overflowX = "hidden";
+        }
+
+        const panels = document.querySelectorAll(".panel-container");
+        panels.forEach((panel) => {
+          panel.style.width = "100%";
+          panel.style.maxWidth = "100%";
+          panel.style.margin = "0";
+          panel.style.padding = "0";
+          panel.style.boxSizing = "border-box";
+
+          const content = panel.querySelector(".panel-content");
+          if (content) {
+            content.style.width = "100%";
+            content.style.height = "auto";
+            content.style.padding = "0";
+            content.style.margin = "0";
+          }
+          
+          // Ensure all visualizations and charts are full width
+          const visualizations = panel.querySelectorAll(".panel-visualization, .panel-content > div, svg, canvas");
+          visualizations.forEach(viz => {
+            viz.style.width = "100%";
+            viz.style.maxWidth = "100%";
+            viz.style.padding = "0";
+            viz.style.margin = "0";
+          });
+        });
+        
+        // Remove any grid layout margins
+        const gridLayout = document.querySelector(".react-grid-layout");
+        if (gridLayout) {
+          gridLayout.style.width = "100%";
+          gridLayout.style.margin = "0";
+          gridLayout.style.padding = "0";
+        }
+        
+        // Target grid items to ensure no margins
+        const gridItems = document.querySelectorAll(".react-grid-item");
+        gridItems.forEach(item => {
+          item.style.margin = "0";
+          item.style.padding = "0";
+        });
+      },
+      logoBase64,
+      url,
+      dashboardName
+    );
 
     console.log("Generating PDF...");
     await page.pdf({
@@ -429,7 +546,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       height: `${Math.round(dimensions.height)}px`,
       printBackground: true,
       margin: { top: 0, right: 0, bottom: 0, left: 0 },
-      preferCSSPageSize: false,
+      preferCSSPageSize: true,
       scale: 1.0,
       pageRanges: '1',  // Ensure only one page is generated
     });
