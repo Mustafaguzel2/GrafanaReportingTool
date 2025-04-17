@@ -88,29 +88,38 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
 
     // First capture the dashboard title - FIXED SELECTOR
     const dashboardTitle = await page.evaluate(() => {
-      // Try to get the main dashboard title first
-      const mainTitle = document.querySelector('h1[data-testid="page-toolbar-title"]')?.textContent?.trim();
-      if (mainTitle) return mainTitle;
-
-      // Fallback selectors if main title is not found
-      const selectors = [
-        'div[data-testid="page-toolbar-title"]',
+      // Try multiple selectors for the dashboard title
+      const titleSelectors = [
+        'h1[data-testid="page-toolbar-title"]',
+        '.page-toolbar h1.dashboard-title',
+        '.dashboard-header h1',
         '.page-toolbar-title',
         '.dashboard-title',
-        'h1.dashboard-title',
-        '.page-title'
+        'div[data-testid="page-toolbar-title"]',
+        '.css-1m68e44', // Common Grafana class for dashboard title
+        '.css-1mh2kox'  // Another common Grafana class for dashboard title
       ];
-      
-      for (const selector of selectors) {
+
+      for (const selector of titleSelectors) {
         const element = document.querySelector(selector);
         if (element?.textContent?.trim()) {
           return element.textContent.trim();
         }
       }
-      
-      // If still not found, try to get from breadcrumb
+
+      // If still not found, try to get from breadcrumb or URL
       const breadcrumb = document.querySelector('.breadcrumb-item-text');
-      return breadcrumb?.textContent?.trim() || 'Untitled Dashboard';
+      if (breadcrumb?.textContent?.trim()) {
+        return breadcrumb.textContent.trim();
+      }
+
+      // If no title found, try to get from document title
+      const docTitle = document.title;
+      if (docTitle && !docTitle.toLowerCase().includes('grafana')) {
+        return docTitle.split(' - ')[0].trim();
+      }
+
+      return 'Untitled Dashboard';
     });
 
     console.log("Found dashboard title:", dashboardTitle);
@@ -181,29 +190,28 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
 
       const titleDiv = document.createElement("div");
       titleDiv.style.cssText = `
-        font-size: 18px;
+        font-size: 24px;
         font-weight: 600;
         color: #2c3e50;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        margin-right: 20px;
       `;
       titleDiv.textContent = dashboardTitle || 'Untitled Dashboard';
 
       const timeRangeDiv = document.createElement("div");
       timeRangeDiv.style.cssText = `
-        font-size: 14px;
+        font-size: 16px;
         font-weight: 500;
         color: #34495e;
-        padding: 4px 12px;
-       
+        padding: 6px 14px;
         border-radius: 4px;
-       
         display: inline-block;
       `;
       timeRangeDiv.textContent = timeRangeText;
 
       const reportDateDiv = document.createElement("div");
       reportDateDiv.style.cssText = `
-        font-size: 14px;
+        font-size: 16px;
         color: #666;
         font-weight: 400;
       `;
