@@ -172,38 +172,38 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         top: 0;
         left: 0;
         width: 100%;
-        height: 50px;
+        height: 70px;
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 0 30px;
+        padding: 0 40px;
         z-index: 1000;
-      
+        background: white;
       `;
 
       const infoContainer = document.createElement("div");
       infoContainer.style.cssText = `
         display: flex;
         align-items: center;
-        gap: 24px;
+        gap: 32px;
       `;
 
       const titleDiv = document.createElement("div");
       titleDiv.style.cssText = `
-        font-size: 24px;
+        font-size: 32px;
         font-weight: 600;
         color: #2c3e50;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-        margin-right: 20px;
+        margin-right: 24px;
       `;
       titleDiv.textContent = dashboardTitle || 'Untitled Dashboard';
 
       const timeRangeDiv = document.createElement("div");
       timeRangeDiv.style.cssText = `
-        font-size: 16px;
+        font-size: 20px;
         font-weight: 500;
         color: #34495e;
-        padding: 6px 14px;
+        padding: 8px 16px;
         border-radius: 4px;
         display: inline-block;
       `;
@@ -211,7 +211,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
 
       const reportDateDiv = document.createElement("div");
       reportDateDiv.style.cssText = `
-        font-size: 16px;
+        font-size: 18px;
         color: #666;
         font-weight: 400;
       `;
@@ -232,7 +232,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       const logo = document.createElement("img");
       logo.src = `data:image/png;base64,${logoBase64}`;
       logo.style.cssText = `
-        height: 35px;
+        height: 45px;
         width: auto;
       `;
 
@@ -243,7 +243,8 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       // Add padding to dashboard container
       const dashboardContainer = document.querySelector('.dashboard-container');
       if (dashboardContainer) {
-        dashboardContainer.style.paddingTop = '50px';
+        dashboardContainer.style.marginTop = '70px';
+        dashboardContainer.style.paddingTop = '0';
       }
 
       const style = document.createElement("style");
@@ -251,7 +252,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         @media print {
           html, body {
             margin: 0 !important;
-            padding-top: 50px !important;
+            padding-top: 70px !important;
             padding-left: 0 !important;
             padding-right: 0 !important;
             width: 100% !important;
@@ -269,7 +270,14 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
             width: 100% !important;
             max-width: 100% !important;
           }
-          .dashboard-container, .grafana-app, .main-view, .scroll-canvas {
+          .dashboard-container {
+            padding: 0 !important;
+            margin-top: 70px !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            overflow-x: hidden !important;
+          }
+          .grafana-app, .main-view, .scroll-canvas {
             padding: 0 !important;
             margin: 0 !important;
             width: 100% !important;
@@ -281,23 +289,15 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
             top: 0 !important;
             left: 0 !important;
             right: 0 !important;
-            height: 50px !important;
+            height: 70px !important;
+            background: white !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
-          }
-          .react-grid-layout {
-            width: 100% !important;
-            margin: 0 !important;
-            padding: 0 !important;
-          }
-          .react-grid-item {
-            margin: 0 !important;
-            padding: 0 !important;
           }
         }
         html, body {
           margin: 0 !important;
-          padding: 50px 0 0 0 !important;
+          padding: 70px 0 0 0 !important;
           width: 100% !important;
           max-width: 100% !important;
           overflow-x: hidden !important;
@@ -316,7 +316,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       
       document.body.style.width = "100%";
       document.body.style.margin = "0";
-      document.body.style.padding = "50px 0 0 0";
+      document.body.style.padding = "70px 0 0 0";
       document.body.style.overflow = "visible";
       document.body.style.overflowX = "hidden";
 
