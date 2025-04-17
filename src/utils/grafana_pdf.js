@@ -203,7 +203,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       const bottomPadding = 50; // Extra space at bottom
       
       // Calculate final height to include all content
-      const finalHeight = maxBottom + bottomPadding + '50px';
+      const finalHeight = maxBottom + bottomPadding + '250px';
       
       // Get window width to ensure no horizontal cuts
       const windowWidth = window.innerWidth;
@@ -313,60 +313,180 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
                 color: #464646;
             `;
 
-        // Improved date handling
+        // Extract URL parameters for time range
         const urlParams = new URL(url).searchParams;
-        let from = urlParams.get("from");
-        let to = urlParams.get("to");
+        const from = urlParams.get("from");
+        const to = urlParams.get("to");
+        
+        console.log("Original from parameter:", from);
+        console.log("Original to parameter:", to);
+        
+        // Check if this is a fiscal period
+        const isFiscalPeriod = from && 
+            ((typeof from === 'string' && from.includes("%2F")) || 
+             (to && typeof to === 'string' && to.includes("%2F")));
+        
+        console.log("Is fiscal period detected:", isFiscalPeriod);
+        
         let dateText = "";
-
-        const parseGrafanaTime = (timeStr) => {
-          if (!timeStr) return new Date();
-          if (timeStr === "now") return new Date();
-          if (timeStr.startsWith("now-")) {
-            const match = timeStr.match(/now-(\d+)([smhdwMy])/);
-            if (match) {
-              const value = parseInt(match[1], 10);
-              const unit = match[2];
-              const now = new Date();
-              if (unit === "s") now.setSeconds(now.getSeconds() - value);
-              if (unit === "m") now.setMinutes(now.getMinutes() - value);
-              if (unit === "h") now.setHours(now.getHours() - value);
-              if (unit === "d") now.setDate(now.getDate() - value);
-              if (unit === "w") now.setDate(now.getDate() - value * 7);
-              if (unit === "M") now.setMonth(now.getMonth() - value);
-              if (unit === "y") now.setFullYear(now.getFullYear() - value);
-              return now;
-            }
-          }
-          const timestamp = parseInt(timeStr, 10);
-          return isNaN(timestamp) ? new Date() : new Date(timestamp);
-        };
-
+        let fromDate;
+        let toDate;
+        
         if (from && to) {
-          const fromDate = parseGrafanaTime(from);
-          const toDate = parseGrafanaTime(to);
-          
-          // Use Macedonia locale (mk-MK) with Europe/Skopje timezone
+          if (isFiscalPeriod) {
+            // Parse what fiscal period we're dealing with
+            const parts = from.split("%2F");
+            const modifier = parts[1];
+            console.log("Fiscal modifier detected:", modifier);
+            
+            // Determine the fiscal year based on today's date
+            const today = new Date();
+            const currentMonth = today.getMonth();
+            const currentYear = today.getFullYear();
+            
+            // Fiscal year starts in April (month 3)
+            let fiscalYear = currentYear;
+            if (currentMonth < 3) { // Before April
+              fiscalYear = currentYear - 1;
+            }
+            
+            // Create explicit start and end dates for the fiscal period
+            fromDate = new Date();
+            toDate = new Date();
+            
+            if (modifier === "fQ") {
+              // Q1: April 1 to June 30
+              fromDate = new Date(fiscalYear, 3, 1); // April 1
+              fromDate.setHours(0, 0, 0, 0);         // Start of day
+              
+              toDate = new Date(fiscalYear, 6, 0);   // June 30
+              toDate.setHours(23, 59, 59, 999);      // End of day
+            } else if (modifier === "sQ") {
+              // Q2: July 1 to September 30
+              fromDate = new Date(fiscalYear, 6, 1); // July 1
+              fromDate.setHours(0, 0, 0, 0);         // Start of day
+              
+              toDate = new Date(fiscalYear, 9, 0);   // September 30
+              toDate.setHours(23, 59, 59, 999);      // End of day
+            } else if (modifier === "tQ") {
+              // Q3: October 1 to December 31
+              fromDate = new Date(fiscalYear, 9, 1);  // October 1
+              fromDate.setHours(0, 0, 0, 0);          // Start of day
+              
+              toDate = new Date(fiscalYear, 12, 0);   // December 31
+              toDate.setHours(23, 59, 59, 999);       // End of day
+            } else if (modifier === "lQ") {
+              // Q4: January 1 to March 31
+              fromDate = new Date(fiscalYear + 1, 0, 1); // January 1
+              fromDate.setHours(0, 0, 0, 0);             // Start of day
+              
+              toDate = new Date(fiscalYear + 1, 3, 0);   // March 31
+              toDate.setHours(23, 59, 59, 999);          // End of day
+            } else if (modifier === "y") {
+              // Full fiscal year: April 1 to March 31
+              fromDate = new Date(fiscalYear, 3, 1);     // April 1
+              fromDate.setHours(0, 0, 0, 0);             // Start of day
+              
+              toDate = new Date(fiscalYear + 1, 3, 0);   // March 31 next year
+              toDate.setHours(23, 59, 59, 999);          // End of day
+            }
+            
+            console.log("Calculated fiscal start date:", fromDate);
+            console.log("Calculated fiscal end date:", toDate);
+            
+            // Format for display with fiscal period name
+            const nextFiscalYear = fiscalYear + 1;
+            let periodName = "";
+            
+            if (modifier === "fQ") periodName = "Q1";
+            else if (modifier === "sQ") periodName = "Q2";
+            else if (modifier === "tQ") periodName = "Q3";
+            else if (modifier === "lQ") periodName = "Q4";
+            else if (modifier === "y") periodName = "Full Year";
+            
+            // Properly format dates with explicit timezone for fiscal periods
+            const dateOptions = {
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+              timeZone: "Europe/Skopje" // Apply timezone consistently
+            };
+            
+            if (modifier === "y") {
+              dateText = `Fiscal Year ${fiscalYear}/${nextFiscalYear} (${fromDate.toLocaleDateString("en-US", dateOptions)} to ${toDate.toLocaleDateString("en-US", dateOptions)})`;
+            } else {
+              dateText = `${periodName} FY${fiscalYear}/${nextFiscalYear} (${fromDate.toLocaleDateString("en-US", dateOptions)} to ${toDate.toLocaleDateString("en-US", dateOptions)})`;
+            }
+          } else {
+            // Legacy date parsing function for standard dates
+            const parseGrafanaTime = (timeStr, referenceDate = null) => {
+              if (!timeStr) return new Date();
+              if (timeStr === "now") return new Date();
+              
+              // Handle now- expressions
+              if (timeStr.startsWith("now-")) {
+                const match = timeStr.match(/now-(\d+)([smhdwMy])/);
+                if (match) {
+                  const value = parseInt(match[1], 10);
+                  const unit = match[2];
+                  const now = referenceDate ? new Date(referenceDate) : new Date();
+                  if (unit === "s") now.setSeconds(now.getSeconds() - value);
+                  if (unit === "m") now.setMinutes(now.getMinutes() - value);
+                  if (unit === "h") now.setHours(now.getHours() - value);
+                  if (unit === "d") now.setDate(now.getDate() - value);
+                  if (unit === "w") now.setDate(now.getDate() - value * 7);
+                  if (unit === "M") now.setMonth(now.getMonth() - value);
+                  if (unit === "y") now.setFullYear(now.getFullYear() - value);
+                  return now;
+                }
+              }
+              
+              // Handle timestamps
+              const timestamp = parseInt(timeStr, 10);
+              return isNaN(timestamp) ? new Date() : new Date(timestamp);
+            };
+            
+            // Process standard date range
+            fromDate = parseGrafanaTime(from);
+            // Ensure consistent time components
+            fromDate.setHours(0, 0, 0, 0);
+            
+            if (to === 'now') {
+              toDate = new Date();
+            } else {
+              toDate = parseGrafanaTime(to);
+              // If it's not 'now', set to end of day
+              toDate.setHours(23, 59, 59, 999);
+            }
+            
+            // Use properly formatted dates with explicit timezone
+            const dateOptions = {
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,               // Use 24-hour format
+              timeZone: "Europe/Skopje"    // Apply timezone consistently
+            };
+            
+            dateText = `${fromDate.toLocaleString("en-US", dateOptions)} to ${toDate.toLocaleString("en-US", dateOptions)}`;
+          }
+        } else {
+          // Use Europe/Skopje timezone for current date with proper formatting
+          const now = new Date(); 
+          // Explicitly set hours to ensure consistent display
           const dateOptions = {
             year: "numeric",
             month: "long",
             day: "numeric",
             hour: "2-digit",
             minute: "2-digit",
-            timeZone: "Europe/Skopje"
+            hour12: false,               // Use 24-hour format
+            timeZone: "Europe/Skopje"    // Apply timezone consistently
           };
           
-          dateText = `${fromDate.toLocaleString("en-US", dateOptions)} to ${toDate.toLocaleString("en-US", dateOptions)}`;
-        } else {
-          // Use Macedonia locale (mk-MK) with Europe/Skopje timezone for current date
-          dateText = new Date().toLocaleString("en-US", {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-            timeZone: "Europe/Skopje"
-          });
+          dateText = now.toLocaleString("en-US", dateOptions);
         }
 
         dateDiv.textContent = dateText;
