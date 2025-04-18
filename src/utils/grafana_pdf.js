@@ -172,13 +172,12 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         top: 0;
         left: 0;
         width: 100%;
-        height: 70px;
+        height: 80px;
         display: flex;
         justify-content: space-between;
         align-items: center;
         padding: 0 40px;
         z-index: 1000;
-        background: white;
       `;
 
       const infoContainer = document.createElement("div");
@@ -192,7 +191,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       titleDiv.style.cssText = `
         font-size: 32px;
         font-weight: 600;
-        color: #2c3e50;
+        color:rgb(0, 0, 0);
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         margin-right: 24px;
       `;
@@ -202,7 +201,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       timeRangeDiv.style.cssText = `
         font-size: 20px;
         font-weight: 500;
-        color: #34495e;
+        color:rgb(28, 39, 50);
         padding: 8px 16px;
         border-radius: 4px;
         display: inline-block;
@@ -243,7 +242,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       // Add padding to dashboard container
       const dashboardContainer = document.querySelector('.dashboard-container');
       if (dashboardContainer) {
-        dashboardContainer.style.marginTop = '70px';
+        dashboardContainer.style.marginTop = '0';
         dashboardContainer.style.paddingTop = '0';
       }
 
@@ -252,7 +251,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         @media print {
           html, body {
             margin: 0 !important;
-            padding-top: 70px !important;
+            padding-top: 50px !important;
             padding-left: 0 !important;
             padding-right: 0 !important;
             width: 100% !important;
@@ -272,7 +271,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
           }
           .dashboard-container {
             padding: 0 !important;
-            margin-top: 70px !important;
+            margin-top: 0 !important;
             width: 100% !important;
             max-width: 100% !important;
             overflow-x: hidden !important;
@@ -290,14 +289,13 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
             left: 0 !important;
             right: 0 !important;
             height: 70px !important;
-            background: white !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
         }
         html, body {
           margin: 0 !important;
-          padding: 70px 0 0 0 !important;
+          padding: 50px 0 0 0 !important;
           width: 100% !important;
           max-width: 100% !important;
           overflow-x: hidden !important;
@@ -316,7 +314,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       
       document.body.style.width = "100%";
       document.body.style.margin = "0";
-      document.body.style.padding = "70px 0 0 0";
+      document.body.style.padding = "50px 0 0 0";
       document.body.style.overflow = "visible";
       document.body.style.overflowX = "hidden";
 
@@ -480,7 +478,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       document.documentElement.style.minHeight = `${maxBottom + 500}px`;
 
       // Add extra padding for safety
-      const finalHeight = maxBottom + 500;
+      const finalHeight = maxBottom + 600;
       console.log(`Final calculated height: ${finalHeight}`);
 
       return {
