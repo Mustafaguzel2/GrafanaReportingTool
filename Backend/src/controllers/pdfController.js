@@ -1,7 +1,6 @@
 const { fork } = require('child_process');
 const path = require('path');
 const config = require('../config/config');
-const emailService = require('../services/emailService');
 
 const generatePdf = async (req, res) => {
     let { url: requestUrl, from, to } = req.body;
@@ -54,23 +53,6 @@ const generatePdf = async (req, res) => {
     }
 };
 
-const sendEmail = async (req, res) => {
-    const { to, subject, pdfUrl, dashboardName } = req.body;
-
-    if (!to || !pdfUrl) {
-        return res.status(400).json({ error: 'Recipient email and PDF URL are required' });
-    }
-
-    try {
-        const result = await emailService.sendEmailWithPdf(to, subject, pdfUrl, dashboardName);
-        res.json(result);
-    } catch (error) {
-        console.error('Error sending email:', error);
-        res.status(500).json({ error: 'Failed to send email', details: error.message });
-    }
-};
-
 module.exports = {
     generatePdf,
-    sendEmail
 }; 

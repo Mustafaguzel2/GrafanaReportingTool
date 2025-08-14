@@ -64,7 +64,15 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
       headless: true,
       ignoreHTTPSErrors: true,
-      args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
+      args: [
+        "--no-sandbox",
+        "--disable-setuid-sandbox",
+        "--disable-gpu",
+        "--ignore-certificate-errors",
+        "--ignore-certificate-errors-spki-list",
+        "--proxy-server='direct://'",
+        "--proxy-bypass-list=*"
+      ],
     });
 
     const page = await browser.newPage();

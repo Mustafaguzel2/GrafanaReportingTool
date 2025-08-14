@@ -1,0 +1,43 @@
+export const timeRanges = [
+    // Quick ranges
+    { label: "Last 5 minutes", value: "5m" },
+    { label: "Last 15 minutes", value: "15m" },
+    { label: "Last 30 minutes", value: "30m" },
+    { label: "Last 1 hour", value: "1h" },
+    { label: "Last 3 hours", value: "3h" },
+    { label: "Last 6 hours", value: "6h" },
+    { label: "Last 12 hours", value: "12h" },
+    { label: "Last 24 hours", value: "24h" },
+    { label: "Last 2 days", value: "2d" },
+    { label: "Last 7 days", value: "7d" },
+    { label: "Last 30 days", value: "30d" },
+    { label: "Last 90 days", value: "90d" },
+    { label: "Last 6 months", value: "6M" },
+    { label: "Last 1 year", value: "1y" },
+    { label: "Last 2 years", value: "2y" },
+    { label: "Last 5 years", value: "5y" },
+    
+    // Relative ranges
+    { label: "Yesterday", value: "yesterday" },
+    { label: "Day before yesterday", value: "day_before_yesterday" },
+    { label: "This day last week", value: "this_day_last_week" },
+    { label: "Previous week", value: "previous_week" },
+    { label: "Previous month", value: "previous_month" },
+    { label: "Previous fiscal quarter", value: "previous_fiscal_quarter" },
+    { label: "Previous year", value: "previous_year" },
+    { label: "Previous fiscal year", value: "previous_fiscal_year" },
+    
+    // Current ranges
+    { label: "Today", value: "today" },
+    { label: "Today so far", value: "today_so_far" },
+    { label: "This week", value: "this_week" },
+    { label: "This week so far", value: "this_week_so_far" },
+    { label: "This month", value: "this_month" },
+    { label: "This month so far", value: "this_month_so_far" },
+    { label: "This year", value: "this_year" },
+    { label: "This year so far", value: "this_year_so_far" },
+    { label: "This fiscal quarter", value: "this_fiscal_quarter" },
+    { label: "This fiscal quarter so far", value: "this_fiscal_quarter_so_far" },
+    { label: "This fiscal year", value: "this_fiscal_year" },
+    { label: "This fiscal year so far", value: "this_fiscal_year_so_far" },
+  ];
