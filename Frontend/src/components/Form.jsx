@@ -95,7 +95,7 @@ const FormComponent = ({ onJobCreated }) => {
       };
 
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL || "http://localhost:3001"}/api/jobs`,
+        `${import.meta.env.VITE_BACKEND_URL || "http://localhost:3001"}/jobs`,
         {
           method: "POST",
           headers: {

@@ -15,15 +15,16 @@ const JobsTable = () => {
   const fetchJobs = async (searchTerm) => {
     try {
       const response = await fetch(
-        `${
-          import.meta.env.VITE_API_URL || "http://localhost:3001"
-        }/api/jobs?search=${searchTerm}`
+        `${import.meta.env.VITE_BACKEND_URL}/jobs/search/${searchTerm}`,
+        {
+          method: "GET",
+        }
       );
       if (!response.ok) {
         throw new Error("Failed to fetch jobs");
       }
       const data = await response.json();
-      setJobs(data);
+      setJobs(data.data || data); // Handle both wrapped and unwrapped responses
     } catch (error) {
       toast.error("Error fetching jobs", {
         description: error.message,
@@ -68,9 +69,7 @@ const JobsTable = () => {
 
     try {
       const response = await fetch(
-        `${
-          import.meta.env.VITE_API_URL || "http://localhost:3001"
-        }/api/jobs/${id}`,
+        `${import.meta.env.VITE_BACKEND_URL}/jobs/${id}`,
         {
           method: "DELETE",
         }
