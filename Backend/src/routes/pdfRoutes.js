@@ -14,11 +14,12 @@ router.get("/jobs/search/:searchTerm", dbController.getJobs);
 router.get("/jobs/:id", dbController.getJob);
 router.put("/jobs/:id", dbController.updateJob);
 router.delete("/jobs/:id", dbController.deleteJob);
-router.patch("/jobs/:id/toggle", dbController.toggleJobStatus);
+router.put("/jobs/:id/toggle", dbController.toggleJobStatus);
 
 // ===== CONFIG ROUTES =====
 router.put("/jobs/:jobId/email-config", dbController.updateEmailConfig);
 router.put("/jobs/:jobId/sftp-config", dbController.updateSftpConfig);
+
 
 // PDF generation endpoint
 router.post("/generate-pdf", pdfController.generatePdf);

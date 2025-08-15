@@ -1,17 +1,21 @@
 # Grafana PDF Exporter API Documentation
 
 ## Base URL
-```
+
+```bash
 http://localhost:3001
 ```
 
 ## Authentication
+
 Currently, the API does not require authentication. All endpoints are publicly accessible.
 
 ## Response Format
+
 All API responses follow this standard format:
 
 ### Success Response
+
 ```json
 {
   "success": true,
@@ -21,6 +25,7 @@ All API responses follow this standard format:
 ```
 
 ### Error Response
+
 ```json
 {
   "success": false,
@@ -32,11 +37,13 @@ All API responses follow this standard format:
 ## Endpoints
 
 ### Health Check
+
 **GET** `/health`
 
 Check if the API is running.
 
 **Response:**
+
 ```json
 {
   "status": "OK",
@@ -49,11 +56,13 @@ Check if the API is running.
 ## Job Management
 
 ### Create Job
+
 **POST** `/jobs`
 
 Create a new PDF export job.
 
 **Request Body:**
+
 ```json
 {
   "dashboardId": "dashboard-123",
@@ -70,6 +79,7 @@ Create a new PDF export job.
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -92,11 +102,13 @@ Create a new PDF export job.
 ```
 
 ### Get All Jobs
+
 **GET** `/jobs`
 
 Retrieve all jobs with pagination and filtering.
 
 **Query Parameters:**
+
 - `page` (number, default: 1) - Page number
 - `limit` (number, default: 10) - Items per page
 - `search` (string) - Search in dashboardId and companyName
@@ -108,6 +120,7 @@ Retrieve all jobs with pagination and filtering.
 - `sortOrder` (string, default: desc) - Sort order (asc, desc)
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -141,11 +154,13 @@ Retrieve all jobs with pagination and filtering.
 ```
 
 ### Get Job by ID
+
 **GET** `/jobs/:id`
 
 Retrieve a specific job by its ID.
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -167,6 +182,7 @@ Retrieve a specific job by its ID.
 ```
 
 ### Update Job
+
 **PUT** `/jobs/:id`
 
 Update an existing job.
@@ -174,13 +190,14 @@ Update an existing job.
 **Request Body:** (Same as create job, all fields optional)
 
 **Response:**
+
 ```json
 {
   "success": true,
   "data": {
     "id": "job-uuid",
     "dashboardId": "updated-dashboard-123",
-    "companyName": "Updated Company Name",
+    "companyName": "Updated Company Name"
     // ... other fields
   },
   "message": "Job updated successfully"
@@ -188,11 +205,13 @@ Update an existing job.
 ```
 
 ### Delete Job
+
 **DELETE** `/jobs/:id`
 
 Soft delete a job (sets isDeleted to true and isActive to false).
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -201,11 +220,13 @@ Soft delete a job (sets isDeleted to true and isActive to false).
 ```
 
 ### Toggle Job Status
+
 **PATCH** `/jobs/:id/toggle`
 
 Toggle the active status of a job.
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -217,116 +238,16 @@ Toggle the active status of a job.
 }
 ```
 
----
-
-## Job Runs
-
-### Create Job Run
-**POST** `/jobs/:jobId/runs`
-
-Create a new job run for a specific job.
-
-**Request Body:**
-```json
-{
-  "status": "RUNNING",
-  "error": null,
-  "filePath": "/path/to/file.pdf",
-  "fileSize": 1024000
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "run-uuid",
-    "jobId": "job-uuid",
-    "status": "RUNNING",
-    "startedAt": "2024-01-15T10:30:00.000Z",
-    "completedAt": null,
-    "error": null,
-    "filePath": "/path/to/file.pdf",
-    "fileSize": 1024000
-  },
-  "message": "Job run created successfully"
-}
-```
-
-### Get Job Runs
-**GET** `/jobs/:jobId/runs`
-
-Get all runs for a specific job.
-
-**Query Parameters:**
-- `page` (number, default: 1) - Page number
-- `limit` (number, default: 10) - Items per page
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "run-uuid",
-      "jobId": "job-uuid",
-      "status": "COMPLETED",
-      "startedAt": "2024-01-15T10:30:00.000Z",
-      "completedAt": "2024-01-15T10:35:00.000Z",
-      "error": null,
-      "filePath": "/path/to/file.pdf",
-      "fileSize": 1024000
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 15,
-    "totalPages": 2,
-    "hasNext": true,
-    "hasPrev": false
-  }
-}
-```
-
-### Update Job Run
-**PUT** `/runs/:id`
-
-Update a job run.
-
-**Request Body:**
-```json
-{
-  "status": "COMPLETED",
-  "completedAt": "2024-01-15T10:35:00.000Z",
-  "error": null
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "run-uuid",
-    "status": "COMPLETED",
-    "completedAt": "2024-01-15T10:35:00.000Z"
-  },
-  "message": "Job run updated successfully"
-}
-```
-
----
-
 ## Configuration Management
 
 ### Update Email Config
+
 **PUT** `/jobs/:jobId/email-config`
 
 Update or create email configuration for a job.
 
 **Request Body:**
+
 ```json
 {
   "recipient": "user@example.com",
@@ -336,6 +257,7 @@ Update or create email configuration for a job.
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -353,11 +275,13 @@ Update or create email configuration for a job.
 ```
 
 ### Update SFTP Config
+
 **PUT** `/jobs/:jobId/sftp-config`
 
 Update or create SFTP configuration for a job.
 
 **Request Body:**
+
 ```json
 {
   "host": "sftp.example.com",
@@ -369,6 +293,7 @@ Update or create SFTP configuration for a job.
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -392,11 +317,13 @@ Update or create SFTP configuration for a job.
 ## Statistics
 
 ### Get Dashboard Statistics
+
 **GET** `/stats`
 
 Get overall statistics for the dashboard.
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -426,6 +353,7 @@ Get overall statistics for the dashboard.
 ## PDF Generation
 
 ### Generate PDF
+
 **POST** `/generate-pdf`
 
 Generate a PDF report (existing endpoint).
@@ -435,6 +363,7 @@ Generate a PDF report (existing endpoint).
 ## Data Models
 
 ### Job
+
 ```typescript
 interface Job {
   id: string;
@@ -442,8 +371,8 @@ interface Job {
   companyName: string;
   dateRange: string;
   cron: string;
-  deliveryMethod: 'EMAIL' | 'SFTP';
-  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+  deliveryMethod: "EMAIL" | "SFTP";
+  status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
   error?: string;
   lastRun?: Date;
   nextRun?: Date;
@@ -458,6 +387,7 @@ interface Job {
 ```
 
 ### EmailConfig
+
 ```typescript
 interface EmailConfig {
   id: string;
@@ -471,6 +401,7 @@ interface EmailConfig {
 ```
 
 ### SftpConfig
+
 ```typescript
 interface SftpConfig {
   id: string;
@@ -486,11 +417,12 @@ interface SftpConfig {
 ```
 
 ### JobRun
+
 ```typescript
 interface JobRun {
   id: string;
   jobId: string;
-  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+  status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
   startedAt: Date;
   completedAt?: Date;
   error?: string;
@@ -511,6 +443,7 @@ interface JobRun {
 ## Validation Rules
 
 ### Job Validation
+
 - `dashboardId` - Required
 - `companyName` - Required
 - `dateRange` - Required
@@ -518,11 +451,13 @@ interface JobRun {
 - `deliveryMethod` - Required, must be 'EMAIL' or 'SFTP'
 
 ### Email Config Validation
+
 - `recipient` - Required, must be valid email format
 - `subject` - Required
 - `body` - Required
 
 ### SFTP Config Validation
+
 - `host` - Required
 - `port` - Required, must be between 1-65535
 - `username` - Required
@@ -532,24 +467,25 @@ interface JobRun {
 ## Example Usage
 
 ### Creating a Job with Email Configuration
+
 ```javascript
-const response = await fetch('http://localhost:3001/jobs', {
-  method: 'POST',
+const response = await fetch("http://localhost:3001/jobs", {
+  method: "POST",
   headers: {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
   },
   body: JSON.stringify({
-    dashboardId: 'dashboard-123',
-    companyName: 'My Company',
-    dateRange: 'last_7_days',
-    cron: '0 9 * * 1',
-    deliveryMethod: 'EMAIL',
+    dashboardId: "dashboard-123",
+    companyName: "My Company",
+    dateRange: "last_7_days",
+    cron: "0 9 * * 1",
+    deliveryMethod: "EMAIL",
     emailConfig: {
-      recipient: 'reports@mycompany.com',
-      subject: 'Weekly Dashboard Report',
-      body: 'Please find attached the weekly dashboard report.'
-    }
-  })
+      recipient: "reports@mycompany.com",
+      subject: "Weekly Dashboard Report",
+      body: "Please find attached the weekly dashboard report.",
+    },
+  }),
 });
 
 const result = await response.json();
@@ -557,8 +493,11 @@ console.log(result.data.id); // Job ID
 ```
 
 ### Getting Jobs with Filtering
+
 ```javascript
-const response = await fetch('http://localhost:3001/jobs?status=ACTIVE&deliveryMethod=EMAIL&page=1&limit=10');
+const response = await fetch(
+  "http://localhost:3001/jobs?status=ACTIVE&deliveryMethod=EMAIL&page=1&limit=10"
+);
 const result = await response.json();
 console.log(result.data); // Array of jobs
 console.log(result.pagination); // Pagination info

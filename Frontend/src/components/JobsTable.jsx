@@ -4,6 +4,12 @@ import { Button } from "./ui/button";
 import { SearchIcon, RefreshCw, Edit, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import EditRow from "./EditRow";
+import {
+  Tooltip,
+  TooltipProvider,
+  TooltipTrigger,
+  TooltipContent,
+} from "./ui/tooltip";
 
 const JobsTable = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -120,8 +126,27 @@ const JobsTable = () => {
     fetchJobs(searchTerm); // Refresh the table after successful edit
   };
 
+  const handleToggleJobStatus = async (id) => {
+    try {
+      const response = await fetch(
+        `${import.meta.env.VITE_BACKEND_URL}/jobs/${id}/toggle`,
+        {
+          method: "PUT",
+        }
+      );
+      if (!response.ok) {
+        throw new Error("Failed to toggle job status");
+      }
+      toast.success("Job status toggled successfully");
+      fetchJobs(searchTerm);
+    } catch (error) {
+      toast.error("Error toggling job status", {
+        description: error.message,
+      });
+    }
+  };
   return (
-    <div className="w-11/12 mx-auto">
+    <div className="min-w-11/12 mx-auto">
       <div className="bg-gradient-to-br from-card/90 to-card/50 backdrop-blur-sm border-2 border-primary/10 rounded-2xl p-8 shadow-2xl shadow-primary/10">
         <div className="flex justify-between items-center mb-8">
           <div className="flex items-center gap-3">
@@ -163,28 +188,31 @@ const JobsTable = () => {
         </div>
 
         <div className="overflow-x-auto bg-background/30 rounded-xl border border-muted/20">
-          <table className="w-full">
+          <table className="w-full table-fixed">
             <thead>
               <tr className="border-b-2 border-primary/20">
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
+                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-32">
                   Dashboard ID
                 </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
+                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-24">
                   Company
                 </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
+                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-32">
                   Date Range
                 </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
+                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-32">
                   Cron Schedule
                 </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
+                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-24">
                   Delivery
                 </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
+                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-24">
+                  IsActive
+                </th>
+                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-24">
                   Status
                 </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
+                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-20">
                   Actions
                 </th>
               </tr>
@@ -207,13 +235,13 @@ const JobsTable = () => {
                     key={job.id}
                     className="border-b border-muted/20 hover:bg-gradient-to-r hover:from-primary/5 hover:to-primary/2 transition-colors"
                   >
-                    <td className="py-4 px-6 font-semibold text-foreground/90">
+                    <td className="py-4 px-6 font-semibold text-foreground/90 truncate">
                       {job.dashboardId}
                     </td>
-                    <td className="py-4 px-6 text-foreground/80">
+                    <td className="py-4 px-6 text-foreground/80 truncate">
                       {job.companyName}
                     </td>
-                    <td className="py-4 px-6 text-foreground/80">
+                    <td className="py-4 px-6 text-foreground/80 truncate">
                       {job.dateRange}
                     </td>
                     <td className="py-4 px-6">
@@ -222,19 +250,49 @@ const JobsTable = () => {
                       </span>
                     </td>
                     <td className="py-4 px-6">
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center gap-2 truncate">
                         <span>{getDeliveryMethodIcon(job.deliveryMethod)}</span>
-                        <span className="text-sm font-medium">
+                        <span className="text-sm font-medium truncate">
                           {job.deliveryMethod}
                         </span>
                       </span>
                     </td>
                     <td className="py-4 px-6">
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
-                          job.status
-                        )}`}
-                      >
+                      <TooltipProvider delayDuration={0}>
+                        <Tooltip
+                          delayDuration={0}
+                          side="top"
+                          align="center"
+                          className="max-w-xs text-sm"
+                        >
+                          <TooltipTrigger>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleToggleJobStatus(job.id)}
+                              className="ml-6 h-8 w-8 p-0 hover:bg-primary/10"
+                            >
+                              <span
+                                className={`px-4 py-1 rounded-full text-xs font-medium ${getStatusColor(
+                                  job.isActive ? "activated" : "deactivated"
+                                )}`}
+                              >
+                                {job.isActive ? "Activated" : "Deactivated"}
+                              </span>
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>
+                              {job.isActive
+                                ? "Deactivate this job"
+                                : "Activate this job"}
+                            </p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </td>
+                    <td className="py-4 px-6">
+                      <span className="font-mono text-sm bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/20 px-3 py-1 rounded-lg inline-block">
                         {job.status}
                       </span>
                     </td>
