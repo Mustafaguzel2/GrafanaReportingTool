@@ -8,11 +8,12 @@ import FormRow from "./FormRow";
 import DateRangeFormRow from "./DateRangeFormRow";
 import { describeCron } from "@/lib/cronValidation";
 
-const FormComponent = () => {
+const FormComponent = ({ onJobCreated }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(() => {
     return searchParams.get("tab") || "sftp";
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Set default tab in URL only on initial load and sync tab from URL
   useEffect(() => {
@@ -59,37 +60,81 @@ const FormComponent = () => {
 
   const onSubmit = async (data) => {
     try {
+      setIsSubmitting(true);
+
+      // Validate cron expression
       const description = describeCron(data.cron);
       if (description === "Invalid cron expression") {
         toast.error("Invalid cron expression");
         return;
       }
-      /* const response = await fetch(`${import.meta.env.SCHEDULE_URL}`, {
-        method: "POST",
-        body: JSON.stringify(data),
-      });
+
+      // Prepare the request payload based on the active tab
+      const payload = {
+        dashboardId: data.dashboardId,
+        dateRange: data.dateRange,
+        companyName: data.companyName,
+        cron: data.cron,
+        deliveryMethod: activeTab === "email" ? "EMAIL" : "SFTP",
+        ...(activeTab === "email" && {
+          emailConfig: {
+            recipient: data.email.recipient,
+            subject: data.email.subject,
+            body: data.email.body,
+          },
+        }),
+        ...(activeTab === "sftp" && {
+          sftpConfig: {
+            host: data.sftp.host,
+            port: parseInt(data.sftp.port),
+            username: data.sftp.username,
+            password: data.sftp.password,
+            path: data.sftp.path,
+          },
+        }),
+      };
+
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL || "http://localhost:3001"}/api/jobs`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
       if (!response.ok) {
-        throw new Error("Failed to schedule dashboard");
-      } */
+        const errorData = await response.json();
+        throw new Error(errorData.message || "Failed to schedule dashboard");
+      }
+
+      const result = await response.json();
+
       toast.success("Dashboard scheduled successfully", {
-        description: `Dashboard ID: ${data.dashboardId} scheduled for ${
-          data.dateRange
-        } with cron ${data.cron} to ${
-          data.sftp ? data.sftp.host : data.email.recipient
-        }`,
+        description: `Dashboard ID: ${data.dashboardId} scheduled for ${data.dateRange} with cron ${data.cron}`,
       });
 
+      // Reset form
       form.reset();
       setSearchParams({});
+
+      // Notify parent component to refresh jobs table
+      if (onJobCreated) {
+        onJobCreated(result);
+      }
     } catch (error) {
       toast.error("Error scheduling dashboard", {
         description: error.message,
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   return (
-    <main className="container mx-auto px-4 py-8">
+    <main className="container mx-auto px-4 py-4 md:py-8 min-h-screen">
       <div className="max-w-2xl mx-auto">
         <div className="space-y-6">
           <div className="text-center space-y-2">
@@ -98,8 +143,8 @@ const FormComponent = () => {
             </h2>
           </div>
 
-          <div className="bg-gradient-to-br from-card/90 to-card/50 backdrop-blur-sm border-2 border-primary/10 rounded-2xl p-8 shadow-xl shadow-primary/5">
-            <Form {...form} className="space-y-8">
+          <div className="bg-gradient-to-br from-card/90 to-card/50 backdrop-blur-sm border-2 border-primary/10 rounded-2xl p-4 md:p-8 shadow-xl shadow-primary/5 max-h-[85vh] overflow-y-auto">
+            <Form {...form} className="space-y-6">
               <FormDescription className="bg-gradient-to-br from-primary/80 to-primary/40 bg-clip-text text-transparent text-xl text-center mb-6 font-medium">
                 Configure automated PDF exports for your Grafana dashboards
               </FormDescription>
@@ -141,7 +186,7 @@ const FormComponent = () => {
                 />
 
                 <div
-                  className="w-full bg-muted/10 rounded-lg p-4"
+                  className="w-full bg-muted/10 rounded-lg p-4 mb-2"
                   id="tab-content"
                 >
                   <div className="flex gap-2 mb-4">
@@ -166,13 +211,13 @@ const FormComponent = () => {
                   {/* Tab Content */}
                   <div className="w-full relative">
                     <div
-                      className={`absolute inset-0 transition-all duration-300 ease-in-out ${
+                      className={`transition-all duration-300 ease-in-out ${
                         activeTab === "sftp"
-                          ? "opacity-100 pointer-events-auto"
-                          : "opacity-0 pointer-events-none"
+                          ? "opacity-100 transform translate-x-0"
+                          : "opacity-0 transform -translate-x-4 absolute inset-0 pointer-events-none"
                       }`}
                     >
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormRow
                           form={form}
                           name="sftp.host"
@@ -195,6 +240,10 @@ const FormComponent = () => {
                               activeTab === "sftp"
                                 ? "SFTP Port is required"
                                 : false,
+                            pattern: {
+                              value: /^\d+$/,
+                              message: "Port must be a number",
+                            },
                           }}
                         />
                         <FormRow
@@ -214,6 +263,7 @@ const FormComponent = () => {
                           name="sftp.password"
                           label="SFTP Password *"
                           placeholder="Enter SFTP password"
+                          type="password"
                           rules={{
                             required:
                               activeTab === "sftp"
@@ -237,13 +287,13 @@ const FormComponent = () => {
                     </div>
 
                     <div
-                      className={`absolute inset-0 transition-all duration-300 ease-in-out ${
+                      className={`transition-all duration-300 ease-in-out ${
                         activeTab === "email"
-                          ? "opacity-100 pointer-events-auto"
-                          : "opacity-0 pointer-events-none"
+                          ? "opacity-100 transform translate-x-0"
+                          : "opacity-0 transform translate-x-4 absolute inset-0 pointer-events-none"
                       }`}
                     >
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormRow
                           form={form}
                           type="email"
@@ -255,6 +305,10 @@ const FormComponent = () => {
                               activeTab === "email"
                                 ? "Recipient Email is required"
                                 : false,
+                            pattern: {
+                              value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+                              message: "Invalid email address",
+                            },
                           }}
                         />
                         <FormRow
@@ -284,24 +338,27 @@ const FormComponent = () => {
                       </div>
                     </div>
 
-                    {/* Invisible placeholder to maintain height */}
+                    {/* Invisible placeholder to maintain consistent height */}
                     <div className="invisible">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="h-20"></div>
-                        <div className="h-20"></div>
-                        <div className="h-20"></div>
-                        <div className="h-20"></div>
-                        <div className="h-20"></div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="min-h-[10px]"></div>
+                        <div className="min-h-[10px]"></div>
+                        <div className="min-h-[10px]"></div>
+                        <div className="min-h-[10px]"></div>
+                        <div className="min-h-[10px]"></div>
                       </div>
                     </div>
                   </div>
                 </div>
-                <div className="pt-4">
+                <div className="pt-2">
                   <Button
                     type="submit"
                     className="w-full h-11 text-base font-medium"
+                    disabled={isSubmitting}
                   >
-                    📅 Schedule Dashboard
+                    {isSubmitting
+                      ? "📅 Scheduling..."
+                      : "📅 Schedule Dashboard"}
                   </Button>
                 </div>
               </form>

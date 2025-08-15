@@ -43,7 +43,7 @@ const FormRow = ({
       name={name}
       rules={rules}
       render={({ field }) => (
-        <FormItem className="group">
+        <FormItem className="group min-h-[90px]">
           <FormLabel className="text-base font-medium bg-gradient-to-r from-primary/80 to-primary/60 bg-clip-text text-transparent mb-2 block">
             {label}
           </FormLabel>
@@ -67,7 +67,7 @@ const FormRow = ({
               {description}
             </FormDescription>
           )}
-          <FormMessage className="text-destructive font-medium" />
+          <FormMessage className="text-destructive font-medium mt-1" />
         </FormItem>
       )}
     />

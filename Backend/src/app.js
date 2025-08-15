@@ -7,8 +7,21 @@ const pdfRoutes = require("./routes/pdfRoutes");
 
 const app = express();
 
-// Debug middleware to log all requests
+// Reject WebSocket upgrade requests
 app.use((req, res, next) => {
+  if (req.headers.upgrade === 'websocket') {
+    return res.status(400).send('WebSocket connections are not supported');
+  }
+  next();
+});
+
+// Debug middleware to log all requests (excluding WebSocket upgrade requests)
+app.use((req, res, next) => {
+  // Skip logging WebSocket upgrade requests
+  if (req.headers.upgrade === 'websocket') {
+    return next();
+  }
+  
   console.log("Incoming request:", {
     method: req.method,
     url: req.url,

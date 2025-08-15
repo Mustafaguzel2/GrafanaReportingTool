@@ -1,0 +1,101 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum DeliveryMethod {
+  EMAIL
+  SFTP
+}
+
+model Job {
+  id              String        @id @default(uuid())
+  dashboardId     String
+  companyName     String
+  dateRange       String
+  cron            String
+  deliveryMethod  DeliveryMethod
+  status          JobStatus     @default(PENDING)
+  error           String?
+  lastRun         DateTime?
+  nextRun         DateTime?
+  isActive        Boolean       @default(true)
+  isDeleted       Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  // Relations
+  emailConfig     EmailConfig?
+  sftpConfig      SftpConfig?
+  jobRuns         JobRun[]
+  
+  @@index([dashboardId])
+  @@index([companyName])
+  @@index([status])
+  @@index([isActive])
+}
+
+model EmailConfig {
+  id          String   @id @default(uuid())
+  jobId       String   @unique
+  recipient   String
+  subject     String
+  body        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model SftpConfig {
+  id          String   @id @default(uuid())
+  jobId       String   @unique
+  host        String
+  port        Int
+  username    String
+  password    String
+  path        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model JobRun {
+  id          String    @id @default(uuid())
+  jobId       String
+  status      JobStatus
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+  error       String?
+  filePath    String?
+  fileSize    Int?
+  
+  // Relations
+  job         Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  
+  @@index([jobId])
+  @@index([status])
+  @@index([startedAt])
+}

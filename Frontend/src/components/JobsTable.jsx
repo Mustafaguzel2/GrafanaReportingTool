@@ -1,23 +1,124 @@
 import React, { useState } from "react";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
-import { SearchIcon } from "lucide-react";
+import { SearchIcon, RefreshCw, Edit, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import EditRow from "./EditRow";
 
 const JobsTable = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [jobs, setJobs] = useState([]);
-  const handleSearch = (searchTerm) => {
-    const data = [
-      {
-        companyName: "Company 1",
-        dashboardId: "12345",
-        dateRange: "2021-01-01 to 2021-01-01",
-        cron: "0 * * * *",
-      },
-    ];
-    setJobs(data);
-    toast.success(`Searching for ${searchTerm}`);
+  const [loading, setLoading] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [selectedJob, setSelectedJob] = useState(null);
+
+  const fetchJobs = async (searchTerm) => {
+    try {
+      const response = await fetch(
+        `${
+          import.meta.env.VITE_API_URL || "http://localhost:3001"
+        }/api/jobs?search=${searchTerm}`
+      );
+      if (!response.ok) {
+        throw new Error("Failed to fetch jobs");
+      }
+      const data = await response.json();
+      setJobs(data);
+    } catch (error) {
+      toast.error("Error fetching jobs", {
+        description: error.message,
+      });
+    }
+  };
+
+  const handleSearch = async () => {
+    if (!searchTerm.trim()) {
+      toast.error("Please enter a search term");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await fetchJobs(searchTerm);
+    } catch (error) {
+      toast.error("Error fetching jobs", {
+        description: error.message,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle Enter key press in search input
+  const handleSearchKeyPress = (e) => {
+    if (e.key === "Enter") {
+      handleSearch();
+    }
+  };
+
+  const handleDelete = async (id) => {
+    // Add confirmation dialog
+    if (
+      !confirm(
+        "Are you sure you want to delete this job? This action cannot be undone."
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `${
+          import.meta.env.VITE_API_URL || "http://localhost:3001"
+        }/api/jobs/${id}`,
+        {
+          method: "DELETE",
+        }
+      );
+      if (!response.ok) {
+        throw new Error("Failed to delete job");
+      }
+      toast.success("Job deleted successfully");
+      await fetchJobs(searchTerm);
+    } catch (error) {
+      toast.error("Error deleting job", {
+        description: error.message,
+      });
+    }
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case "COMPLETED":
+        return "text-green-600 bg-green-100";
+      case "RUNNING":
+        return "text-blue-600 bg-blue-100";
+      case "FAILED":
+        return "text-red-600 bg-red-100";
+      case "PENDING":
+        return "text-yellow-600 bg-yellow-100";
+      default:
+        return "text-gray-600 bg-gray-100";
+    }
+  };
+
+  const getDeliveryMethodIcon = (method) => {
+    return method === "EMAIL" ? "📧" : "📁";
+  };
+
+  const handleEdit = (job) => {
+    setSelectedJob(job);
+    setIsEditOpen(true);
+  };
+
+  const handleEditClose = () => {
+    setIsEditOpen(false);
+    setSelectedJob(null);
+  };
+
+  const handleEditSuccess = () => {
+    handleEditClose();
+    fetchJobs(searchTerm); // Refresh the table after successful edit
   };
 
   return (
@@ -28,22 +129,34 @@ const JobsTable = () => {
             <h2 className="text-3xl font-bold bg-gradient-to-r from-primary/90 to-primary/70 bg-clip-text text-transparent">
               Scheduled Jobs
             </h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSearch}
+              disabled={loading || !searchTerm.trim()}
+              className="ml-2"
+            >
+              <RefreshCw
+                className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
+              />
+            </Button>
           </div>
           <div className="flex items-center gap-3">
             <div className="relative">
               <Input
                 type="text"
-                placeholder="Search by company name..."
+                placeholder="Search by company name, dashboard ID, or date range..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
+                onKeyPress={handleSearchKeyPress}
                 className="w-80 h-12 bg-background/60 border-2 border-muted/30 rounded-xl focus:border-primary/50 focus:outline-none text-sm font-medium pl-4 pr-12"
               />
               <SearchIcon className="absolute right-4 top-1/2 transform -translate-y-1/2 w-4 h-4 text-primary/60" />
             </div>
             <Button
               className="h-10 px-8 rounded-xl bg-primary text-primary-foreground font-semibold shadow-lg shadow-primary/20 transition-all duration-200 ease-in-out hover:from-primary/90 hover:to-primary/70 hover:scale-[1.03] focus:outline-none focus:ring-2 focus:ring-primary/40 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
-              onClick={() => handleSearch(searchTerm)}
-              disabled={!searchTerm}
+              onClick={handleSearch}
+              disabled={!searchTerm.trim()}
             >
               Search
             </Button>
@@ -58,10 +171,19 @@ const JobsTable = () => {
                   Dashboard ID
                 </th>
                 <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
+                  Company
+                </th>
+                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
                   Date Range
                 </th>
                 <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
                   Cron Schedule
+                </th>
+                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
+                  Delivery
+                </th>
+                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
+                  Status
                 </th>
                 <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg">
                   Actions
@@ -69,14 +191,28 @@ const JobsTable = () => {
               </tr>
             </thead>
             <tbody>
-              {jobs.length > 0 ? (
-                jobs.map((job, index) => (
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="py-12 px-6 text-center">
+                    <div className="flex items-center justify-center gap-2">
+                      <RefreshCw className="w-5 h-5 animate-spin" />
+                      <span className="text-muted-foreground/70 text-lg">
+                        Loading jobs...
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+              ) : jobs.length > 0 ? (
+                jobs.map((job) => (
                   <tr
-                    key={index}
+                    key={job.id}
                     className="border-b border-muted/20 hover:bg-gradient-to-r hover:from-primary/5 hover:to-primary/2 transition-colors"
                   >
                     <td className="py-4 px-6 font-semibold text-foreground/90">
                       {job.dashboardId}
+                    </td>
+                    <td className="py-4 px-6 text-foreground/80">
+                      {job.companyName}
                     </td>
                     <td className="py-4 px-6 text-foreground/80">
                       {job.dateRange}
@@ -86,19 +222,42 @@ const JobsTable = () => {
                         {job.cron}
                       </span>
                     </td>
+                    <td className="py-4 px-6">
+                      <span className="flex items-center gap-2">
+                        <span>{getDeliveryMethodIcon(job.deliveryMethod)}</span>
+                        <span className="text-sm font-medium">
+                          {job.deliveryMethod}
+                        </span>
+                      </span>
+                    </td>
+                    <td className="py-4 px-6">
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
+                          job.status
+                        )}`}
+                      >
+                        {job.status}
+                      </span>
+                    </td>
                     <td className="py-2 px-6">
                       <div className="flex gap-2">
                         <Button
                           variant="ghost"
-                          className="h-8 w-18 px-3 text-xs hover:bg-primary/10 font-medium"
+                          size="sm"
+                          onClick={() => handleEdit(job)}
+                          className="h-8 w-8 p-0 hover:bg-primary/10"
+                          title="Edit job"
                         >
-                          Edit
+                          <Edit className="w-4 h-4" />
                         </Button>
                         <Button
                           variant="ghost"
-                          className="h-8 w-18 px-3 text-xs hover:bg-destructive/10 text-destructive hover:text-destructive font-medium"
+                          size="sm"
+                          onClick={() => handleDelete(job.id)}
+                          className="h-8 w-8 p-0 hover:bg-destructive/10 text-destructive hover:text-destructive"
+                          title="Delete job"
                         >
-                          Delete
+                          <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
                     </td>
@@ -106,7 +265,7 @@ const JobsTable = () => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="4" className="py-12 px-6 text-center">
+                  <td colSpan="7" className="py-12 px-6 text-center">
                     <div className="text-muted-foreground/70 text-lg">
                       {searchTerm
                         ? "🔍 No jobs found matching your search"
@@ -119,6 +278,14 @@ const JobsTable = () => {
           </table>
         </div>
       </div>
+      {isEditOpen && selectedJob && (
+        <EditRow
+          jobId={selectedJob.id}
+          isOpen={isEditOpen}
+          onClose={handleEditClose}
+          onSuccess={handleEditSuccess}
+        />
+      )}
     </div>
   );
 };
