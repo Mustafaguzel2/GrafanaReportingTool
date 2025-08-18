@@ -1,0 +1,351 @@
+const nodemailer = require('nodemailer');
+const fs = require('fs');
+const path = require('path');
+const config = require('../config/config');
+const EmailTemplate = require('../utils/emailTemplate');
+const { logToDatabase } = require('../utils/logger');
+
+/**
+ * Email Controller
+ * Handles email sending functionality for job completion notifications
+ */
+class EmailController {
+  constructor() {
+    this.transporter = null;
+    this.maxRetries = 3;
+    this.retryDelay = 10000; // 5 seconds
+  }
+
+  /**
+   * Initialize email transporter
+   * @returns {Promise<void>}
+   */
+  async initializeTransporter() {
+    try {
+      // Validate email configuration
+      this.validateEmailConfig();
+
+      this.transporter = nodemailer.createTransport({
+        host: config.smtp.host,
+        port: config.smtp.port,
+        secure: config.smtp.port === 465, // true for 465, false for other ports
+        auth: {
+          user: config.smtp.user,
+          pass: config.smtp.pass
+        },
+        // Additional options for better compatibility
+        tls: {
+          rejectUnauthorized: false // Allow self-signed certificates
+        },
+        // Connection pool settings
+        pool: true,
+        maxConnections: 1,
+        maxMessages: 10
+      });
+
+      // Verify connection
+      await this.transporter.verify();
+      await logToDatabase('SYSTEM', 'INFO', 'Email transporter initialized successfully', {
+        host: config.smtp.host,
+        port: config.smtp.port,
+        user: config.smtp.user
+      });
+
+    } catch (error) {
+      await logToDatabase('SYSTEM', 'ERROR', `Failed to initialize email transporter: ${error.message}`, {
+        stack: error.stack
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Validate email configuration
+   * @throws {Error} If configuration is invalid
+   */
+  validateEmailConfig() {
+    const requiredFields = ['host', 'port', 'user', 'pass', 'from'];
+    
+    for (const field of requiredFields) {
+      if (!config.smtp[field]) {
+        throw new Error(`Missing required email configuration: ${field}`);
+      }
+    }
+
+    // Validate port number
+    if (isNaN(config.smtp.port) || config.smtp.port < 1 || config.smtp.port > 65535) {
+      throw new Error(`Invalid SMTP port: ${config.smtp.port}`);
+    }
+  }
+
+  /**
+   * Send job completion email with PDF attachment
+   * @param {Object} emailConfig - Email configuration from database
+   * @param {string} filePath - Path to the PDF file
+   * @param {Object} jobDetails - Job details for template variables
+   * @returns {Promise<Object>} Email sending result
+   */
+  async sendJobCompletionEmail(emailConfig, filePath, jobDetails) {
+    try {
+      // Ensure transporter is initialized
+      if (!this.transporter) {
+        await this.initializeTransporter();
+      }
+
+      // Validate file exists
+      if (!fs.existsSync(filePath)) {
+        throw new Error(`PDF file not found: ${filePath}`);
+      }
+
+      // Generate email content
+      const htmlContent = EmailTemplate.generateJobCompletionEmail(emailConfig, jobDetails);
+      const plainTextContent = EmailTemplate.generatePlainText(htmlContent);
+
+      // Prepare email options
+      const mailOptions = {
+        from: config.smtp.from,
+        to: emailConfig.recipient,
+        subject: emailConfig.subject,
+        text: plainTextContent,
+        html: htmlContent,
+        attachments: [{
+          filename: this.generateAttachmentFilename(jobDetails),
+          path: filePath,
+          contentType: 'application/pdf'
+        }]
+      };
+
+      // Send email with retry logic
+      const result = await this.sendEmailWithRetry(mailOptions, jobDetails.jobId);
+
+      await logToDatabase(jobDetails.jobId, 'INFO', 'Email sent successfully', {
+        recipient: emailConfig.recipient,
+        subject: emailConfig.subject,
+        filePath: filePath,
+        messageId: result.messageId
+      });
+
+      return {
+        success: true,
+        messageId: result.messageId,
+        recipient: emailConfig.recipient
+      };
+
+    } catch (error) {
+      await logToDatabase(jobDetails.jobId, 'ERROR', `Failed to send email: ${error.message}`, {
+        recipient: emailConfig.recipient,
+        filePath: filePath,
+        stack: error.stack
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Send error notification email
+   * @param {Object} emailConfig - Email configuration
+   * @param {Object} jobDetails - Job details
+   * @param {string} errorMessage - Error message
+   * @returns {Promise<Object>} Email sending result
+   */
+  async sendErrorNotificationEmail(emailConfig, jobDetails, errorMessage) {
+    try {
+      // Ensure transporter is initialized
+      if (!this.transporter) {
+        await this.initializeTransporter();
+      }
+
+      // Generate error email content
+      const htmlContent = EmailTemplate.generateErrorEmail(emailConfig, jobDetails, errorMessage);
+      const plainTextContent = EmailTemplate.generatePlainText(htmlContent);
+
+      // Prepare email options
+      const mailOptions = {
+        from: config.smtp.from,
+        to: emailConfig.recipient,
+        subject: 'Report Generation Failed - ' + emailConfig.subject,
+        text: plainTextContent,
+        html: htmlContent
+      };
+
+      // Send email with retry logic
+      const result = await this.sendEmailWithRetry(mailOptions, jobDetails.jobId);
+
+      await logToDatabase(jobDetails.jobId, 'INFO', 'Error notification email sent', {
+        recipient: emailConfig.recipient,
+        messageId: result.messageId
+      });
+
+      return {
+        success: true,
+        messageId: result.messageId,
+        recipient: emailConfig.recipient
+      };
+
+    } catch (error) {
+      await logToDatabase(jobDetails.jobId, 'ERROR', `Failed to send error notification email: ${error.message}`, {
+        recipient: emailConfig.recipient,
+        stack: error.stack
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Send email with retry logic
+   * @param {Object} mailOptions - Nodemailer mail options
+   * @param {string} jobId - Job ID for logging
+   * @returns {Promise<Object>} Email sending result
+   */
+  async sendEmailWithRetry(mailOptions, jobId) {
+    let lastError;
+
+    for (let attempt = 1; attempt <= this.maxRetries; attempt++) {
+      try {
+        await logToDatabase(jobId, 'INFO', `Sending email attempt ${attempt}/${this.maxRetries}`, {
+          recipient: mailOptions.to,
+          subject: mailOptions.subject
+        });
+
+        const result = await this.transporter.sendMail(mailOptions);
+        
+        await logToDatabase(jobId, 'INFO', `Email sent successfully on attempt ${attempt}`, {
+          messageId: result.messageId
+        });
+
+        return result;
+
+      } catch (error) {
+        lastError = error;
+        
+        await logToDatabase(jobId, 'WARNING', `Email attempt ${attempt} failed: ${error.message}`, {
+          attempt,
+          maxRetries: this.maxRetries,
+          willRetry: attempt < this.maxRetries
+        });
+
+        // Wait before retry (except on last attempt)
+        if (attempt < this.maxRetries) {
+          await this.sleep(this.retryDelay * attempt); // Exponential backoff
+        }
+      }
+    }
+
+    // All retries failed
+    throw new Error(`Email sending failed after ${this.maxRetries} attempts. Last error: ${lastError.message}`);
+  }
+
+  /**
+   * Generate attachment filename
+   * @param {Object} jobDetails - Job details
+   * @returns {string} Generated filename
+   */
+  generateAttachmentFilename(jobDetails) {
+    const { companyName, dashboardId, dateRange } = jobDetails;
+    const date = new Date().toISOString().split('T')[0];
+    const sanitizedCompany = companyName.replace(/[^a-zA-Z0-9]/g, '_');
+    const sanitizedRange = dateRange.replace(/[^a-zA-Z0-9]/g, '_');
+    
+    return `report_${sanitizedCompany}_${dashboardId}_${sanitizedRange}_${date}.pdf`;
+  }
+
+  /**
+   * Sleep utility function
+   * @param {number} ms - Milliseconds to sleep
+   * @returns {Promise<void>}
+   */
+  sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Test email configuration
+   * @param {string} testRecipient - Test recipient email
+   * @returns {Promise<Object>} Test result
+   */
+  async testEmailConfiguration(testRecipient) {
+    try {
+      await this.initializeTransporter();
+
+      const testMailOptions = {
+        from: config.smtp.from,
+        to: testRecipient,
+        subject: 'Grafana PDF Exporter - Test Email',
+        text: 'This is a test email from the Grafana PDF Exporter system.',
+        html: `
+          <h2>Test Email</h2>
+          <p>This is a test email from the <strong>Grafana PDF Exporter</strong> system.</p>
+          <p>If you received this email, your email configuration is working correctly.</p>
+          <p>Sent at: ${new Date().toLocaleString()}</p>
+        `
+      };
+
+      const result = await this.transporter.sendMail(testMailOptions);
+
+      await logToDatabase('SYSTEM', 'INFO', 'Email configuration test successful', {
+        testRecipient,
+        messageId: result.messageId
+      });
+
+      return {
+        success: true,
+        messageId: result.messageId,
+        message: 'Test email sent successfully'
+      };
+
+    } catch (error) {
+      await logToDatabase('SYSTEM', 'ERROR', `Email configuration test failed: ${error.message}`, {
+        testRecipient,
+        stack: error.stack
+      });
+
+      return {
+        success: false,
+        error: error.message
+      };
+    }
+  }
+
+  /**
+   * Get email configuration status
+   * @returns {Object} Configuration status
+   */
+  getConfigurationStatus() {
+    const status = {
+      configured: false,
+      missingFields: [],
+      smtpHost: config.smtp.host || null,
+      smtpPort: config.smtp.port || null,
+      smtpUser: config.smtp.user ? '***' : null,
+      fromEmail: config.smtp.from || null
+    };
+
+    const requiredFields = ['host', 'port', 'user', 'pass', 'from'];
+    
+    for (const field of requiredFields) {
+      if (!config.smtp[field]) {
+        status.missingFields.push(field);
+      }
+    }
+
+    status.configured = status.missingFields.length === 0;
+    return status;
+  }
+
+  /**
+   * Close email transporter
+   * @returns {Promise<void>}
+   */
+  async closeTransporter() {
+    if (this.transporter) {
+      await this.transporter.close();
+      this.transporter = null;
+      await logToDatabase('SYSTEM', 'INFO', 'Email transporter closed');
+    }
+  }
+}
+
+module.exports = EmailController;
+
+
+

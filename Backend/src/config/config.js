@@ -12,6 +12,13 @@ const config = {
     server: {
         port: process.env.EXPORT_SERVER_PORT || 3001
     },
+    smtp: {
+        host: process.env.SMTP_HOST,
+        port: process.env.SMTP_PORT,
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+        from: process.env.FROM_EMAIL
+    },
     timezone: process.env.TIMEZONE || 'UTC'
 };
 

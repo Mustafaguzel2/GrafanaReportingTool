@@ -345,7 +345,7 @@ class CronController {
   async handleDelivery(job, result) {
     try {
       if (job.deliveryMethod === 'EMAIL' && job.emailConfig) {
-        await this.sendEmail(job.emailConfig, result.filePath);
+        await this.sendEmail(job.emailConfig, result.filePath, job);
         await logToDatabase(job.id, 'INFO', 'Email delivery completed', {
           recipient: job.emailConfig.recipient,
           subject: job.emailConfig.subject,
@@ -368,15 +368,37 @@ class CronController {
     }
   }
 
-  async sendEmail(emailConfig, filePath) {
-    // TODO: Implement email sending logic
-    // This would use nodemailer or similar
-    await logToDatabase('SYSTEM', 'INFO', 'Email delivery placeholder', {
-      recipient: emailConfig.recipient,
-      subject: emailConfig.subject,
-      body: emailConfig.body,
-      filePath
-    });
+  async sendEmail(emailConfig, filePath, job) {
+    try {
+      const EmailController = require('./emailController');
+      const emailController = new EmailController();
+      
+      const jobDetails = {
+        jobId: job.id,
+        companyName: job.companyName,
+        dashboardId: job.dashboardId,
+        dateRange: job.dateRange,
+        completionTime: new Date().toLocaleString(),
+        fileSize: job.fileSize || 0,
+        fileName: path.basename(filePath)
+      };
+
+      const result = await emailController.sendJobCompletionEmail(emailConfig, filePath, jobDetails);
+      
+      await logToDatabase(job.id, 'INFO', 'Email sent successfully', {
+        recipient: emailConfig.recipient,
+        subject: emailConfig.subject,
+        messageId: result.messageId
+      });
+
+      return result;
+    } catch (error) {
+      await logToDatabase(job.id, 'ERROR', `Failed to send email: ${error.message}`, {
+        recipient: emailConfig.recipient,
+        stack: error.stack
+      });
+      throw error;
+    }
   }
 
   async uploadToSftp(sftpConfig, filePath) {
