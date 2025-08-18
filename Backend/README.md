@@ -142,6 +142,7 @@ NAVIGATION_TIMEOUT=120000
 MAX_CONCURRENT_EXPORTS=5
 RATE_LIMIT_WINDOW=900000                   # 15 minutes in milliseconds
 RATE_LIMIT_MAX_REQUESTS=100                # Maximum requests per window
+TIMEZONE=UTC                               # Timezone for cron jobs and PDF generation (e.g., UTC, Europe/Istanbul, America/New_York)
 ```
 
 3. **Production Deployment**:

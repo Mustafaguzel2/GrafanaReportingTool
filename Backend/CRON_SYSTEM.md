@@ -129,7 +129,7 @@ await cronController.initializeScheduler();
 // Each job gets scheduled automatically
 cron.schedule(job.cron, async () => {
   await this.executeJob(job);
-}, { scheduled: true, timezone: "UTC" });
+}, { scheduled: true, timezone: config.timezone });
 ```
 
 ### 3. Job Execution

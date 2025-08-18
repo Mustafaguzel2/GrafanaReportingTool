@@ -174,7 +174,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     const logoBase64 = fs.readFileSync(logoPath, { encoding: "base64" });
 
     // Now hide elements and create PDF
-    await page.evaluate((logoBase64, url, finalDashboardTitle, timeRangeText) => {
+    await page.evaluate((logoBase64, url, finalDashboardTitle, timeRangeText, timezone) => {
       const hideSelectors = [
         ".css-1r4g60",
         ".css-wmojnn",
@@ -250,7 +250,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
-        timeZone: 'Europe/Skopje'
+        timeZone: timezone || 'UTC'
       });
       reportDateDiv.textContent = `Generated: ${today}`;
 
@@ -421,7 +421,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         item.style.margin = "0";
         item.style.padding = "0";
       });
-    }, logoBase64, url, dashboardTitle, timeRangeText);
+    }, logoBase64, url, finalDashboardTitle, timeRangeText, process.env.TIMEZONE || 'UTC');
 
     // Calculate dimensions with proper height calculation
     const dimensions = await page.evaluate(() => {

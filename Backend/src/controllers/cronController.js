@@ -64,7 +64,7 @@ class CronController {
         await this.executeJob(job);
       }, {
         scheduled: true,
-        timezone: "UTC"
+        timezone: config.timezone
       });
 
       // Store in memory
@@ -325,7 +325,7 @@ class CronController {
         where: { id: jobId },
         data: { 
           status,
-          lastRun: new Date()
+          lastRun: new Date(),
         }
       });
     } catch (error) {
@@ -339,7 +339,7 @@ class CronController {
         data: {
           jobId,
           status,
-          startedAt: new Date()
+          startedAt: new Date(),
         }
       });
     } catch (error) {
@@ -357,7 +357,7 @@ class CronController {
           error,
           filePath,
           fileSize,
-          completedAt: new Date()
+          completedAt: new Date(),
         }
       });
     } catch (error) {
@@ -372,7 +372,7 @@ class CronController {
           jobId: jobId === 'SYSTEM' ? null : jobId,
           level,
           message,
-          timestamp: new Date()
+          timestamp: new Date(),
         }
       });
     } catch (error) {

@@ -12,6 +12,7 @@ const config = {
     server: {
         port: process.env.EXPORT_SERVER_PORT || 3001
     },
+    timezone: process.env.TIMEZONE || 'UTC'
 };
 
 // Validate required configuration
