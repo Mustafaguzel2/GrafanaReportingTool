@@ -22,16 +22,24 @@ CMD ["npm", "run", "dev"]
 
 # Production stage
 FROM base AS production
-RUN npm ci --only=production
+RUN npm install --omit=dev
 
-# Create necessary directories and copy files
+# Copy source code
 COPY src/ ./src/
-COPY .env ./
-COPY src/scripts/generate-pdf.sh ./
-COPY src/utils/grafana_pdf.js ./grafana_pdf.js
+COPY prisma/ ./prisma/
+
+# Generate Prisma client
+RUN npx prisma generate
+
+# Create necessary directories
+RUN mkdir -p output
 
 # Default port 3001 if not found in .env
 ARG EXPORT_SERVER_PORT=3001
 EXPOSE ${EXPORT_SERVER_PORT}
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:${EXPORT_SERVER_PORT}/health || exit 1
 
 CMD ["node", "src/server.js"]

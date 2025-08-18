@@ -53,6 +53,11 @@ const createJob = async (req, res) => {
       },
     });
 
+    // Schedule the job if it's active
+    if (global.cronController && job.isActive) {
+      await global.cronController.scheduleJob(job);
+    }
+
     res.status(201).json({
       success: true,
       data: job,
@@ -247,6 +252,13 @@ const updateJob = async (req, res) => {
       },
     });
 
+    // Notify cron controller to reschedule if needed
+    if (global.cronController) {
+      if (updateData.cron || updateData.isActive !== undefined) {
+        await global.cronController.rescheduleJob(updatedJob);
+      }
+    }
+
     res.json({
       success: true,
       data: updatedJob,
@@ -280,6 +292,11 @@ const deleteJob = async (req, res) => {
       data: { isDeleted: true, isActive: false },
     });
 
+    // Unschedule the job from cron
+    if (global.cronController) {
+      await global.cronController.unscheduleJob(id);
+    }
+
     res.json({
       success: true,
       message: "Job deleted successfully",
@@ -308,7 +325,16 @@ const toggleJobStatus = async (req, res) => {
     const updatedJob = await prisma.job.update({
       where: { id },
       data: { isActive: !job.isActive },
+      include: {
+        emailConfig: true,
+        sftpConfig: true
+      }
     });
+
+    // Notify cron controller to reschedule
+    if (global.cronController) {
+      await global.cronController.rescheduleJob(updatedJob);
+    }
 
     res.json({
       success: true,

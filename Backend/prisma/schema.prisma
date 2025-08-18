@@ -43,10 +43,17 @@ model Job {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   
+  // New fields for retry mechanism
+  retryCount           Int           @default(0)
+  consecutiveFailures  Int           @default(0)
+  lastSuccessfulRun    DateTime?
+  lastError            String?
+  
   // Relations
   emailConfig     EmailConfig?
   sftpConfig      SftpConfig?
   jobRuns         JobRun[]
+  jobLogs         JobLog[]
   
   @@index([dashboardId])
   @@index([companyName])
@@ -98,4 +105,20 @@ model JobRun {
   @@index([jobId])
   @@index([status])
   @@index([startedAt])
+}
+
+// New model for comprehensive logging
+model JobLog {
+  id        String   @id @default(uuid())
+  jobId     String?
+  level     String   // INFO, WARNING, ERROR
+  message   String
+  timestamp DateTime @default(now())
+  
+  // Relations
+  job       Job?     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  
+  @@index([jobId])
+  @@index([level])
+  @@index([timestamp])
 }

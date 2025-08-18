@@ -1,0 +1,61 @@
+
+
+services:
+  # Backend Service
+  backend:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile
+      target: production
+    container_name: grafana-pdf-exporter-backend
+    ports:
+      - "${BACKEND_PORT:-3001}:3001"
+    environment:
+      - NODE_ENV=production
+      - EXPORT_SERVER_PORT=3001
+      - PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+      - GRAFANA_USER=${GRAFANA_USER}
+      - GRAFANA_PASSWORD=${GRAFANA_PASSWORD}
+      - DATABASE_URL=${DATABASE_URL}
+      - GRAFANA_URL=${GRAFANA_URL}
+      - GRAFANA_API_KEY=${GRAFANA_API_KEY}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - FROM_EMAIL=${FROM_EMAIL}
+      - FORCE_KIOSK_MODE=${FORCE_KIOSK_MODE}
+      - EXTRACT_DATE_AND_DASHBOARD_NAME_FROM_HTML_PANEL_ELEMENTS=${EXTRACT_DATE_AND_DASHBOARD_NAME_FROM_HTML_PANEL_ELEMENTS}
+      - NAVIGATION_TIMEOUT=${NAVIGATION_TIMEOUT}
+      - DEBUG_MODE=${DEBUG_MODE}
+      - PDF_WIDTH_PX=${PDF_WIDTH_PX}
+    volumes:
+      - ./Backend/output:/usr/src/app/output
+    networks:
+      - app-network
+    restart: unless-stopped
+    command: node src/server.js
+
+  # Frontend Service (Production Build)
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+      target: production
+      args:
+        - VITE_BACKEND_URL=${VITE_BACKEND_URL:-http://localhost:3001}
+    container_name: grafana-pdf-exporter-frontend
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    environment:
+      - VITE_BACKEND_URL=${VITE_BACKEND_URL:-http://localhost:3001}
+      - NODE_ENV=production
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+networks:
+  app-network:
+    driver: bridge
