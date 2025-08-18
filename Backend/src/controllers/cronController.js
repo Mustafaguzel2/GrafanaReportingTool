@@ -3,6 +3,7 @@ const { PrismaClient } = require('../generated/prisma');
 const { fork } = require('child_process');
 const path = require('path');
 const config = require('../config/config');
+const { convertTimeRangeLabel } = require('../utils/timeRangeConverter');
 
 class CronController {
   constructor() {
@@ -243,20 +244,22 @@ class CronController {
 
   buildGrafanaUrl(job) {
     try {
-      // Parse date range - handle both absolute and relative dates
-      let from, to;
+      // Convert time range label to Grafana-compatible from/to values
+      const timeRange = convertTimeRangeLabel(job.dateRange);
+      console.log(`🔄 Converting time range: "${job.dateRange}" -> from: "${timeRange.from}", to: "${timeRange.to}"`);
       
-      if (job.dateRange.includes(' to ')) {
-        // Absolute date range (e.g., "2024-01-01 to 2024-01-31")
-        [from, to] = job.dateRange.split(' to ');
-      } else {
-        // Relative date range (e.g., "now/w", "now-7d", etc.)
-        from = job.dateRange;
-        to = 'now';
-      }
+      // Use the converted from/to values
+      const from = timeRange.from;
+      const to = timeRange.to;
 
-      // Build base URL
+      // Build base URL - Grafana format: /d/{dashboardId}/{dashboardSlug}
+      // Since we don't have the dashboard slug in the database, we'll try without it first
+      // Grafana should redirect to the correct URL if needed
+      console.log(`🔍 Job dashboard ID: "${job.dashboardId}"`);
+      console.log(`🔍 Grafana URL: "${config.grafana.url}"`);
+      
       const baseUrl = `${config.grafana.url}/d/${job.dashboardId}`;
+      console.log(`🔍 Base URL: "${baseUrl}"`);
       const urlObj = new URL(baseUrl);
       
       // Fix URL if Grafana is on localhost - Docker can't access host's localhost directly

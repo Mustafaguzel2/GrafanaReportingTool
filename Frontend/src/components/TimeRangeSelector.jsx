@@ -28,12 +28,12 @@ const TimeRangeSelector = ({ value, onChange, placeholder = "Select time range" 
   );
 
   const handleSelect = (range) => {
-    onChange(range.label);
+    onChange(range.value);
     setIsOpen(false);
     setSearchTerm("");
   };
 
-  const selectedRange = timeRanges.find(range => range.label === value);
+  const selectedRange = timeRanges.find(range => range.value === value);
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -44,7 +44,7 @@ const TimeRangeSelector = ({ value, onChange, placeholder = "Select time range" 
         onClick={() => setIsOpen(!isOpen)}
       >
         <span className={value ? "text-foreground font-medium" : "text-muted-foreground/60"}>
-          {value || placeholder}
+          {selectedRange ? selectedRange.label : value || placeholder}
         </span>
         <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`} />
       </Button>

@@ -517,11 +517,45 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     // Wait a bit more after scrolling
     await page.waitForTimeout(1000);
 
-    // Create dynamic filename using the actual dashboard title
+    // Create dynamic filename using dashboard ID from URL
     if (!outfile || outfile.includes('default_dashboard.pdf')) {
-      const sanitizedDashboardName = dashboardTitle.replace(/[^a-zA-Z0-9]/g, '_');
+      // Extract dashboard ID from URL
+      const urlObj = new URL(url);
+      const pathParts = urlObj.pathname.split('/');
+      
+      console.log("URL pathname:", urlObj.pathname);
+      console.log("Path parts:", pathParts);
+      
+      // Look for dashboard ID in different positions
+      let dashboardId = 'unknown';
+      
+      // Grafana URL format: /d/{dashboardId}/{dashboardSlug}
+      // The dashboard ID should be the second part after splitting by '/'
+      if (pathParts.length >= 3 && pathParts[1] === 'd') {
+        const potentialId = pathParts[2];
+        console.log(`Potential dashboard ID from URL: "${potentialId}"`);
+        
+        // Check if it's a numeric dashboard ID
+        if (potentialId && !isNaN(potentialId) && potentialId.length > 0) {
+          dashboardId = potentialId;
+          console.log(`Found numeric dashboard ID: ${dashboardId}`);
+        }
+        // Check if it's a dashboard UID (alphanumeric, usually longer)
+        else if (potentialId && potentialId.length > 10 && /^[a-zA-Z0-9]+$/.test(potentialId)) {
+          dashboardId = potentialId;
+          console.log(`Found dashboard UID: ${dashboardId}`);
+        }
+        else {
+          console.log(`Could not identify dashboard ID from: "${potentialId}"`);
+        }
+      } else {
+        console.log(`URL format not recognized. Expected /d/{dashboardId}/{slug} but got: ${urlObj.pathname}`);
+      }
+      
+      console.log(`Final dashboard ID: ${dashboardId}`);
+      
       const sanitizedTimeRange = timeRangeText.replace(/[^a-zA-Z0-9]/g, '_');
-      outfile = path.join(outputDir, `${sanitizedDashboardName}_${sanitizedTimeRange}.pdf`);
+      outfile = path.join(outputDir, `Dashboard_${dashboardId}_${sanitizedTimeRange}.pdf`);
       console.log("Generated dynamic filename:", outfile);
     }
 
