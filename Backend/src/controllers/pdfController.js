@@ -1,20 +1,33 @@
 const { fork } = require('child_process');
 const path = require('path');
 const config = require('../config/config');
+const { logToDatabase } = require('../utils/logger');
 
 const generatePdf = async (req, res) => {
     let { url: requestUrl, from, to } = req.body;
 
     if (!requestUrl) {
+        await logToDatabase('SYSTEM', 'WARNING', 'PDF generation request missing URL');
         return res.status(400).send('URL is required');
     }
 
     try {
+        await logToDatabase('SYSTEM', 'INFO', 'Processing PDF generation request', {
+            url: requestUrl,
+            from,
+            to,
+            timestamp: new Date().toISOString()
+        });
+
         const urlObj = new URL(requestUrl);
         
         // Fix URL if Grafana is on localhost - Docker can't access host's localhost directly
         if (urlObj.hostname === 'localhost' || urlObj.hostname === '127.0.0.1') {
-            console.log(`Transforming URL from ${urlObj.hostname}:${urlObj.port} to host.docker.internal:${urlObj.port}`);
+            await logToDatabase('SYSTEM', 'INFO', 'Transforming localhost URL for Docker compatibility', {
+                originalHostname: urlObj.hostname,
+                newHostname: 'host.docker.internal',
+                port: urlObj.port
+            });
             urlObj.hostname = 'host.docker.internal';
         }
 
@@ -26,29 +39,53 @@ const generatePdf = async (req, res) => {
         }
 
         const finalUrl = urlObj.toString();
-        console.log(`Processing request for URL: ${finalUrl}`);
+        await logToDatabase('SYSTEM', 'INFO', 'Final URL prepared for PDF generation', { 
+            finalUrl,
+            hasFromParam: !!from,
+            hasToParam: !!to
+        });
 
         // Use the correct path for grafana_pdf.js
         const scriptPath = path.join(__dirname, '..', 'utils', 'grafana_pdf.js');
         // Pass admin credentials from config
         const script = fork(scriptPath, [finalUrl, `${config.grafana.user}:${config.grafana.password}`]);
 
-        script.on('message', (message) => {
+        script.on('message', async (message) => {
             if (message.success) {
                 const pdfPath = message.path;
                 const pdfUrl = `${req.protocol}://${req.get('host')}/output/${path.basename(pdfPath)}`;
+                
+                await logToDatabase('SYSTEM', 'INFO', 'PDF generated successfully', {
+                    pdfPath,
+                    pdfUrl,
+                    fileSize: message.fileSize || 0,
+                    generationTime: new Date().toISOString()
+                });
+                
                 res.json({ pdfUrl });
             } else {
+                await logToDatabase('SYSTEM', 'ERROR', `PDF generation failed: ${message.error}`, {
+                    originalUrl: requestUrl,
+                    finalUrl
+                });
                 res.status(500).send(`Error generating PDF: ${message.error}`);
             }
         });
 
-        script.on('error', (error) => {
-            console.error('PDF generation script error:', error);
+        script.on('error', async (error) => {
+            await logToDatabase('SYSTEM', 'ERROR', 'PDF generation script error', {
+                error: error.message,
+                stack: error.stack,
+                originalUrl: requestUrl
+            });
             res.status(500).send(`Error generating PDF: ${error.message}`);
         });
     } catch (error) {
-        console.error('Error processing PDF generation request:', error);
+        await logToDatabase('SYSTEM', 'ERROR', 'Error processing PDF generation request', {
+            error: error.message,
+            stack: error.stack,
+            originalUrl: requestUrl
+        });
         res.status(500).send(`Error processing request: ${error.message}`);
     }
 };

@@ -4,6 +4,7 @@ const path = require("path");
 const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
 const pdfRoutes = require("./routes/pdfRoutes");
+const { logToDatabase } = require("./utils/logger");
 
 const app = express();
 
@@ -16,21 +17,23 @@ app.use((req, res, next) => {
 });
 
 // Debug middleware to log all requests (excluding WebSocket upgrade requests)
-app.use((req, res, next) => {
+app.use(async (req, res, next) => {
   // Skip logging WebSocket upgrade requests
   if (req.headers.upgrade === 'websocket') {
     return next();
   }
   
-  console.log("Incoming request:", {
+  await logToDatabase('SYSTEM', 'INFO', 'Incoming request', {
     method: req.method,
     url: req.url,
-    headers: req.headers,
-    cookies: req.headers.cookie,
     path: req.path,
+    userAgent: req.headers['user-agent'],
+    ip: req.ip,
+    timestamp: new Date().toISOString()
   });
   next();
 });
+
 // Main CORS configuration
 app.use(
   cors({
@@ -59,11 +62,12 @@ app.use(
 );
 
 // Debug middleware for static file requests
-app.use((req, res, next) => {
+app.use(async (req, res, next) => {
   if (req.url.includes("/public/") || req.url.includes("/output/")) {
-    console.log("Static file request:", {
+    await logToDatabase('SYSTEM', 'INFO', 'Static file request', {
       url: req.url,
       resolvedPath: path.resolve(__dirname, "." + req.url),
+      timestamp: new Date().toISOString()
     });
   }
   next();

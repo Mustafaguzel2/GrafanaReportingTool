@@ -1,30 +1,4 @@
-const handleError = (res, error, operation = "Database operation") => {
-  console.error(`${operation} error:`, error);
-
-  if (error.code === "P2002") {
-    return res.status(409).json({
-      success: false,
-      error: "Duplicate entry found",
-      details: error.meta?.target || "Unknown field",
-    });
-  }
-
-  if (error.code === "P2025") {
-    return res.status(404).json({
-      success: false,
-      error: "Record not found",
-    });
-  }
-
-  return res.status(500).json({
-    success: false,
-    error: "Internal server error",
-    details:
-      process.env.NODE_ENV === "development"
-        ? error.message
-        : "Something went wrong",
-  });
-};
+const { handleError } = require('./logger');
 
 const validateJobData = (data) => {
   const errors = [];

@@ -92,8 +92,6 @@ const EditRow = ({ jobId, isOpen, onClose, onSuccess }) => {
         deliveryMethod: jobData.deliveryMethod,
       };
 
-      console.log('Sending update data:', updateData);
-
       const response = await fetch(
         `${import.meta.env.VITE_BACKEND_URL}/jobs/${jobId}`,
         {
@@ -107,7 +105,6 @@ const EditRow = ({ jobId, isOpen, onClose, onSuccess }) => {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        console.error('Update error response:', errorData);
         const errorMessage = errorData.details 
           ? `Validation failed: ${errorData.details.join(', ')}`
           : errorData.message || "Failed to update job";
@@ -147,9 +144,6 @@ const EditRow = ({ jobId, isOpen, onClose, onSuccess }) => {
   if (!jobData) {
     return null;
   }
-
-  console.log('Rendering EditRow with jobData:', jobData);
-  console.log('Form values:', form.getValues());
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>

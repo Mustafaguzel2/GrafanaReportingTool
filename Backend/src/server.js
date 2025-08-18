@@ -1,13 +1,14 @@
 const app = require('./app');
 const config = require('./config/config');
 const CronController = require('./controllers/cronController');
+const { logToDatabase } = require('./utils/logger');
 
 const port = config.server.port;
 
 async function startServer() {
   try {
     // Initialize cron scheduler
-    console.log('🚀 Starting server with cron scheduler...');
+    await logToDatabase('SYSTEM', 'INFO', 'Starting server with cron scheduler...');
     const cronController = new CronController();
     await cronController.initializeScheduler();
     
@@ -15,14 +16,14 @@ async function startServer() {
     global.cronController = cronController;
     
     // Start the server
-    const server = app.listen(port, () => {
-      console.log(`✅ Server is running on port ${port}`);
-      console.log(`⏰ Cron scheduler is active with ${cronController.activeJobs.size} jobs`);
+    const server = app.listen(port, async () => {
+      await logToDatabase('SYSTEM', 'INFO', `Server is running on port ${port}`);
+      await logToDatabase('SYSTEM', 'INFO', `Cron scheduler is active with ${cronController.activeJobs.size} jobs`);
     });
 
     // Graceful shutdown
     process.on('SIGTERM', async () => {
-      console.log('🛑 Received SIGTERM, shutting down gracefully...');
+      await logToDatabase('SYSTEM', 'INFO', 'Received SIGTERM, shutting down gracefully...');
       server.close(async () => {
         await cronController.shutdown();
         process.exit(0);
@@ -30,7 +31,7 @@ async function startServer() {
     });
 
     process.on('SIGINT', async () => {
-      console.log('🛑 Received SIGINT, shutting down gracefully...');
+      await logToDatabase('SYSTEM', 'INFO', 'Received SIGINT, shutting down gracefully...');
       server.close(async () => {
         await cronController.shutdown();
         process.exit(0);
@@ -38,7 +39,9 @@ async function startServer() {
     });
 
   } catch (error) {
-    console.error('❌ Failed to start server:', error);
+    await logToDatabase('SYSTEM', 'ERROR', `Failed to start server: ${error.message}`, {
+      stack: error.stack
+    });
     process.exit(1);
   }
 }

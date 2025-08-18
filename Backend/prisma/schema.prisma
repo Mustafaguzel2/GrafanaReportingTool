@@ -113,6 +113,7 @@ model JobLog {
   jobId     String?
   level     String   // INFO, WARNING, ERROR
   message   String
+  details   String?  // JSON string for structured data
   timestamp DateTime @default(now())
   
   // Relations

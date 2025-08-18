@@ -4,8 +4,7 @@ const puppeteer = require("puppeteer");
 const fetch = require("node-fetch");
 const fs = require("fs");
 const path = require("path");
-
-console.log("Script grafana_pdf.js started...");
+const { logToDatabase } = require('./logger');
 
 // Ensure outfile has a default value if process.argv[4] is undefined
 const url = process.argv[2];
@@ -14,26 +13,33 @@ let outfile = process.argv[4] || "./output/default_dashboard.pdf"; // Fallback i
 
 // Ensure the output directory exists
 const outputDir = path.dirname(outfile || "./output/default_dashboard.pdf");
-if (!fs.existsSync(outputDir)) {
-  fs.mkdirSync(outputDir, { recursive: true });
-  console.log(`Created output directory: ${outputDir}`);
-}
 
 const width_px = parseInt(process.env.PDF_WIDTH_PX, 10) || 1200;
-console.log("PDF width set to:", width_px);
 const height_px = parseInt(process.env.PDF_HEIGHT_PX, 10) || 400; // Initial viewport height
 
 const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
 
 (async () => {
   try {
+    // Ensure the output directory exists
+    if (!fs.existsSync(outputDir)) {
+      fs.mkdirSync(outputDir, { recursive: true });
+      await logToDatabase('SYSTEM', 'INFO', `Created output directory: ${outputDir}`);
+    }
+    
     // Validate input arguments
     if (!url || !auth_string) {
       throw new Error("URL and auth_string are required arguments.");
     }
 
-    console.log("URL provided:", url);
-    console.log("Checking URL accessibility...");
+    await logToDatabase('SYSTEM', 'INFO', 'Starting PDF generation process', {
+      url,
+      outputDir,
+      width_px,
+      height_px
+    });
+
+    await logToDatabase('SYSTEM', 'INFO', 'Checking URL accessibility...');
     const response = await fetch(url, {
       method: "GET",
       headers: { Authorization: auth_header },
@@ -50,16 +56,16 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
 
     let finalUrl = url;
     if (process.env.FORCE_KIOSK_MODE === "true") {
-      console.log("Checking if kiosk mode is enabled.");
+      await logToDatabase('SYSTEM', 'INFO', 'Checking if kiosk mode is enabled.');
       const urlObj = new URL(finalUrl);
       if (!urlObj.searchParams.get("kiosk")) {
-        console.log("Kiosk mode not enabled. Enabling it.");
+        await logToDatabase('SYSTEM', 'INFO', 'Kiosk mode not enabled. Enabling it.');
         urlObj.searchParams.set("kiosk", "true");
         finalUrl = urlObj.toString();
       }
     }
 
-    console.log("Starting browser...");
+    await logToDatabase('SYSTEM', 'INFO', 'Starting browser...');
     const browser = await puppeteer.launch({
       executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
       headless: true,
@@ -76,7 +82,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     });
 
     const page = await browser.newPage();
-    console.log("Browser started...");
+    await logToDatabase('SYSTEM', 'INFO', 'Browser started successfully');
 
     await page.setExtraHTTPHeaders({ Authorization: auth_header });
     await page.setDefaultNavigationTimeout(
@@ -90,9 +96,9 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       isMobile: false,
     });
 
-    console.log("Navigating to URL...");
+    await logToDatabase('SYSTEM', 'INFO', 'Navigating to URL...');
     await page.goto(finalUrl, { waitUntil: "networkidle0" });
-    console.log("Page loaded...");
+    await logToDatabase('SYSTEM', 'INFO', 'Page loaded successfully');
 
     // Extract dashboard ID from URL first
     const urlObj = new URL(url);
@@ -109,7 +115,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       }
     }
     
-    console.log("Extracted dashboard ID from URL:", dashboardId);
+    await logToDatabase('SYSTEM', 'INFO', 'Extracted dashboard ID from URL', { dashboardId });
 
     // Try to get the actual dashboard title from the page, but fallback to dashboard ID
     const dashboardTitle = await page.evaluate(() => {
@@ -152,7 +158,10 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       ? `${dashboardTitle} (ID: ${dashboardId})`
       : `Dashboard ${dashboardId}`;
 
-    console.log("Final dashboard title:", finalDashboardTitle);
+    await logToDatabase('SYSTEM', 'INFO', 'Final dashboard title determined', { 
+      finalDashboardTitle,
+      originalTitle: dashboardTitle 
+    });
 
     // Then capture the time range text
     const timeRangeText = await page.evaluate(() => {
@@ -161,7 +170,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       return fullText.replace(/(CET|CEST|UTC|GMT).*$/, '').trim();
     });
 
-    console.log("Captured time range text:", timeRangeText);
+    await logToDatabase('SYSTEM', 'INFO', 'Captured time range text', { timeRangeText });
 
     // Read the logo file before any evaluate calls
     const logoPath = path.join(
@@ -221,7 +230,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       titleDiv.style.cssText = `
         font-size: 32px;
         font-weight: 600;
-        color:rgb(0, 0, 0);
+        color: #6c757d;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         margin-right: 24px;
       `;
@@ -231,7 +240,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       timeRangeDiv.style.cssText = `
         font-size: 20px;
         font-weight: 500;
-        color:rgb(28, 39, 50);
+        color: #adb5bd;
         padding: 8px 16px;
         border-radius: 4px;
         display: inline-block;
@@ -241,7 +250,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       const reportDateDiv = document.createElement("div");
       reportDateDiv.style.cssText = `
         font-size: 18px;
-        color: #666;
+        color: #ced4da;
         font-weight: 400;
       `;
       const today = new Date().toLocaleString('en-GB', {
@@ -432,9 +441,6 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         (el.className.includes('panel') || el.className.includes('react-grid-item'))
       );
       
-      console.log('Found elements with panel-related classes:', 
-        panelRelatedElements.map(el => el.className).join(', '));
-
       // Try multiple selectors for panels
       const panelSelectors = [
         ".panel-container",
@@ -450,23 +456,12 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       for (const selector of panelSelectors) {
         const found = document.querySelectorAll(selector);
         if (found.length > 0) {
-          console.log(`Found ${found.length} panels with selector: ${selector}`);
           panels = Array.from(found);
           break;
         }
       }
 
       if (!panels.length) {
-        console.log('No panels found with standard selectors, trying to find grid container...');
-        const gridContainer = document.querySelector('.react-grid-layout, .dashboard-container');
-        if (gridContainer) {
-          console.log('Found grid container, getting its children...');
-          panels = Array.from(gridContainer.children);
-        }
-      }
-
-      if (!panels.length) {
-        console.error('Could not find any panels!');
         // Return default dimensions instead of null
         return {
           width: window.innerWidth,
@@ -480,7 +475,6 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         const rect = panel.getBoundingClientRect();
         const bottom = rect.bottom + window.pageYOffset;
         maxBottom = Math.max(maxBottom, bottom);
-        console.log(`Panel bottom: ${bottom}, Current maxBottom: ${maxBottom}`);
       });
 
       // Also check visualization elements
@@ -509,7 +503,6 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
 
       // Add extra padding for safety
       const finalHeight = maxBottom + 600;
-      console.log(`Final calculated height: ${finalHeight}`);
 
       return {
         width: Math.ceil(window.innerWidth),
@@ -518,7 +511,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     });
 
     // Log dimensions for debugging
-    console.log("Calculated dimensions:", dimensions);
+    await logToDatabase('SYSTEM', 'INFO', 'Calculated PDF dimensions', dimensions);
 
     // Set viewport with calculated dimensions
     await page.setViewport({
@@ -544,7 +537,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       // Use the dashboard ID we already extracted earlier
       const sanitizedTimeRange = timeRangeText.replace(/[^a-zA-Z0-9]/g, '_');
       outfile = path.join(outputDir, `Dashboard_${dashboardId}_${sanitizedTimeRange}.pdf`);
-      console.log("Generated dynamic filename:", outfile);
+      await logToDatabase('SYSTEM', 'INFO', 'Generated dynamic filename', { outfile });
     }
 
     // Generate PDF with full height
@@ -558,10 +551,15 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       scale: 1.0,
       pageRanges: '1'
     });
-    console.log(`PDF generated: ${outfile}`);
+    
+    await logToDatabase('SYSTEM', 'INFO', 'PDF generated successfully', { 
+      outfile,
+      fileSize: fs.statSync(outfile).size,
+      dimensions
+    });
 
     await browser.close();
-    console.log("Browser closed.");
+    await logToDatabase('SYSTEM', 'INFO', 'Browser closed successfully');
 
     // Ensure outfile is a string before sending
     if (typeof outfile !== "string") {
@@ -569,7 +567,11 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     }
     process.send({ success: true, path: outfile });
   } catch (error) {
-    console.error("Error during PDF generation:", error.message);
+    await logToDatabase('SYSTEM', 'ERROR', 'Error during PDF generation', {
+      error: error.message,
+      stack: error.stack,
+      url
+    });
     process.send({ success: false, error: error.message });
     process.exit(1);
   }

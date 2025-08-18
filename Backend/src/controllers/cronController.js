@@ -4,6 +4,7 @@ const { fork } = require('child_process');
 const path = require('path');
 const config = require('../config/config');
 const { convertTimeRangeLabel } = require('../utils/timeRangeConverter');
+const { logToDatabase } = require('../utils/logger');
 
 class CronController {
   constructor() {
@@ -16,7 +17,7 @@ class CronController {
 
   async initializeScheduler() {
     try {
-      console.log('🚀 Initializing cron scheduler...');
+      await logToDatabase('SYSTEM', 'INFO', 'Initializing cron scheduler...');
       
       // Load all active jobs from database
       const activeJobs = await this.prisma.job.findMany({
@@ -30,18 +31,18 @@ class CronController {
         }
       });
 
-      console.log(`📋 Found ${activeJobs.length} active jobs to schedule`);
+      await logToDatabase('SYSTEM', 'INFO', `Found ${activeJobs.length} active jobs to schedule`);
 
       // Schedule each job
       for (const job of activeJobs) {
         await this.scheduleJob(job);
       }
 
-      console.log(`✅ Cron scheduler initialized with ${activeJobs.length} jobs`);
-      await this.logToDatabase('SYSTEM', 'INFO', `Cron scheduler initialized with ${activeJobs.length} jobs`);
+      await logToDatabase('SYSTEM', 'INFO', `Cron scheduler initialized with ${activeJobs.length} jobs`);
     } catch (error) {
-      console.error('❌ Failed to initialize cron scheduler:', error);
-      await this.logToDatabase('SYSTEM', 'ERROR', `Failed to initialize cron scheduler: ${error.message}`);
+      await logToDatabase('SYSTEM', 'ERROR', `Failed to initialize cron scheduler: ${error.message}`, {
+        stack: error.stack
+      });
     }
   }
 
@@ -49,7 +50,7 @@ class CronController {
     try {
       // Validate cron expression
       if (!cron.validate(job.cron)) {
-        await this.logToDatabase(job.id, 'ERROR', `Invalid cron expression: ${job.cron}`);
+        await logToDatabase(job.id, 'ERROR', `Invalid cron expression: ${job.cron}`);
         return;
       }
 
@@ -57,6 +58,7 @@ class CronController {
       if (this.activeJobs.has(job.id)) {
         this.activeJobs.get(job.id).stop();
         this.activeJobs.delete(job.id);
+        await logToDatabase(job.id, 'INFO', 'Existing job unscheduled before rescheduling');
       }
 
       // Create cron task
@@ -70,11 +72,16 @@ class CronController {
       // Store in memory
       this.activeJobs.set(job.id, cronTask);
       
-      await this.logToDatabase(job.id, 'INFO', `Job scheduled with cron: ${job.cron}`);
-      console.log(`✅ Scheduled job ${job.id} (${job.companyName}) with cron: ${job.cron}`);
+      await logToDatabase(job.id, 'INFO', `Job scheduled with cron: ${job.cron}`, {
+        companyName: job.companyName,
+        dashboardId: job.dashboardId,
+        deliveryMethod: job.deliveryMethod,
+        timezone: config.timezone
+      });
     } catch (error) {
-      console.error(`❌ Failed to schedule job ${job.id}:`, error);
-      await this.logToDatabase(job.id, 'ERROR', `Failed to schedule job: ${error.message}`);
+      await logToDatabase(job.id, 'ERROR', `Failed to schedule job: ${error.message}`, {
+        stack: error.stack
+      });
     }
   }
 
@@ -83,12 +90,12 @@ class CronController {
       if (this.activeJobs.has(jobId)) {
         this.activeJobs.get(jobId).stop();
         this.activeJobs.delete(jobId);
-        await this.logToDatabase(jobId, 'INFO', 'Job unscheduled');
-        console.log(`⏹️ Unscheduled job ${jobId}`);
+        await logToDatabase(jobId, 'INFO', 'Job unscheduled');
       }
     } catch (error) {
-      console.error(`❌ Failed to unschedule job ${jobId}:`, error);
-      await this.logToDatabase(jobId, 'ERROR', `Failed to unschedule job: ${error.message}`);
+      await logToDatabase(jobId, 'ERROR', `Failed to unschedule job: ${error.message}`, {
+        stack: error.stack
+      });
     }
   }
 
@@ -100,15 +107,19 @@ class CronController {
         await this.unscheduleJob(job.id);
       }
     } catch (error) {
-      console.error(`❌ Failed to reschedule job ${job.id}:`, error);
-      await this.logToDatabase(job.id, 'ERROR', `Failed to reschedule job: ${error.message}`);
+      await logToDatabase(job.id, 'ERROR', `Failed to reschedule job: ${error.message}`, {
+        stack: error.stack
+      });
     }
   }
 
   async executeJob(job) {
     // Check concurrency limit
     if (this.runningJobs.size >= this.maxConcurrentJobs) {
-      await this.logToDatabase(job.id, 'WARNING', 'Job skipped - max concurrent jobs reached');
+      await logToDatabase(job.id, 'WARNING', 'Job skipped - max concurrent jobs reached', {
+        runningJobs: this.runningJobs.size,
+        maxConcurrentJobs: this.maxConcurrentJobs
+      });
       return;
     }
 
@@ -118,7 +129,13 @@ class CronController {
     let jobRun = null;
 
     try {
-      await this.logToDatabase(job.id, 'INFO', 'Job execution started');
+      await logToDatabase(job.id, 'INFO', 'Job execution started', {
+        companyName: job.companyName,
+        dashboardId: job.dashboardId,
+        deliveryMethod: job.deliveryMethod,
+        dateRange: job.dateRange,
+        cron: job.cron
+      });
       
       // Update job status to RUNNING
       await this.updateJobStatus(job.id, 'RUNNING');
@@ -147,7 +164,11 @@ class CronController {
         }
       });
 
-      await this.logToDatabase(job.id, 'INFO', 'Job completed successfully');
+      await logToDatabase(job.id, 'INFO', 'Job completed successfully', {
+        filePath: result.filePath,
+        fileSize: result.fileSize,
+        executionTime: new Date().toISOString()
+      });
       
     } catch (error) {
       await this.handleJobFailure(job, error, jobRun?.id);
@@ -160,7 +181,11 @@ class CronController {
   async handleJobFailure(job, error, jobRunId) {
     const errorMessage = error.message || 'Unknown error';
     
-    await this.logToDatabase(job.id, 'ERROR', `Job failed: ${errorMessage}`);
+    await logToDatabase(job.id, 'ERROR', `Job failed: ${errorMessage}`, {
+      errorStack: error.stack,
+      retryCount: job.retryCount,
+      consecutiveFailures: job.consecutiveFailures
+    });
     
     // Update job with failure info
     const updatedJob = await this.prisma.job.update({
@@ -179,7 +204,7 @@ class CronController {
 
     // Check if we should retry
     if (updatedJob.retryCount < this.maxRetries) {
-      await this.logToDatabase(job.id, 'INFO', `Scheduling retry ${updatedJob.retryCount}/${this.maxRetries}`);
+      await logToDatabase(job.id, 'INFO', `Scheduling retry ${updatedJob.retryCount}/${this.maxRetries}`);
       
       // Schedule retry with exponential backoff
       const retryDelay = Math.pow(2, updatedJob.retryCount) * 60000; // 1min, 2min, 4min
@@ -191,62 +216,86 @@ class CronController {
     } else {
       // Max retries reached
       await this.updateJobStatus(job.id, 'FAILED');
-      await this.logToDatabase(job.id, 'ERROR', `Job failed after ${this.maxRetries} retries`);
+      await logToDatabase(job.id, 'ERROR', `Job failed after ${this.maxRetries} retries`, {
+        finalRetryCount: updatedJob.retryCount,
+        finalConsecutiveFailures: updatedJob.consecutiveFailures
+      });
     }
   }
 
   async generatePdfForJob(job) {
-    return new Promise((resolve, reject) => {
-      try {
-        // Build Grafana URL with intelligent date handling
-        const { url, from, to } = this.buildGrafanaUrl(job);
-        
-        console.log(`🔄 Generating PDF for job ${job.id}: ${url}`);
-        console.log(`📅 Date range: from=${from}, to=${to}`);
+    try {
+      // Build Grafana URL with intelligent date handling
+      const { url, from, to } = await this.buildGrafanaUrl(job);
+      
+      await logToDatabase(job.id, 'INFO', 'Generating PDF for job', {
+        url,
+        from,
+        to,
+        companyName: job.companyName,
+        dashboardId: job.dashboardId
+      });
 
-        // Use the existing PDF generation logic
-        const scriptPath = path.join(__dirname, '..', 'utils', 'grafana_pdf.js');
-        const script = fork(scriptPath, [url, `${config.grafana.user}:${config.grafana.password}`]);
+      // Use the existing PDF generation logic
+      const scriptPath = path.join(__dirname, '..', 'utils', 'grafana_pdf.js');
+      const script = fork(scriptPath, [url, `${config.grafana.user}:${config.grafana.password}`]);
 
-        script.on('message', (message) => {
+      return new Promise((resolve, reject) => {
+        script.on('message', async (message) => {
           if (message.success) {
             const pdfPath = message.path;
             const fileSize = message.fileSize || 0;
             
-            console.log(`✅ PDF generated successfully: ${pdfPath}`);
+            await logToDatabase(job.id, 'INFO', 'PDF generated successfully', {
+              pdfPath,
+              fileSize,
+              generationTime: new Date().toISOString()
+            });
             resolve({
               filePath: pdfPath,
               fileSize: fileSize
             });
           } else {
-            console.error(`❌ PDF generation failed: ${message.error}`);
+            await logToDatabase(job.id, 'ERROR', `PDF generation failed: ${message.error}`);
             reject(new Error(message.error));
           }
         });
 
-        script.on('error', (error) => {
-          console.error('PDF generation script error:', error);
+        script.on('error', async (error) => {
+          await logToDatabase(job.id, 'ERROR', 'PDF generation script error', {
+            error: error.message,
+            stack: error.stack
+          });
           reject(error);
         });
 
         // Add timeout
-        setTimeout(() => {
+        setTimeout(async () => {
           script.kill();
+          await logToDatabase(job.id, 'ERROR', 'PDF generation timeout after 5 minutes');
           reject(new Error('PDF generation timeout'));
         }, 300000); // 5 minutes timeout
+      });
 
-      } catch (error) {
-        console.error('Error in generatePdfForJob:', error);
-        reject(error);
-      }
-    });
+    } catch (error) {
+      await logToDatabase(job.id, 'ERROR', 'Error in generatePdfForJob', {
+        error: error.message,
+        stack: error.stack
+      });
+      throw error;
+    }
   }
 
-  buildGrafanaUrl(job) {
+  async buildGrafanaUrl(job) {
     try {
       // Convert time range label to Grafana-compatible from/to values
-      const timeRange = convertTimeRangeLabel(job.dateRange);
-      console.log(`🔄 Converting time range: "${job.dateRange}" -> from: "${timeRange.from}", to: "${timeRange.to}"`);
+      const timeRange = await convertTimeRangeLabel(job.dateRange);
+      
+      await logToDatabase(job.id, 'INFO', 'Converting time range', {
+        originalRange: job.dateRange,
+        convertedFrom: timeRange.from,
+        convertedTo: timeRange.to
+      });
       
       // Use the converted from/to values
       const from = timeRange.from;
@@ -255,16 +304,15 @@ class CronController {
       // Build base URL - Grafana format: /d/{dashboardId}/{dashboardSlug}
       // Since we don't have the dashboard slug in the database, we'll try without it first
       // Grafana should redirect to the correct URL if needed
-      console.log(`🔍 Job dashboard ID: "${job.dashboardId}"`);
-      console.log(`🔍 Grafana URL: "${config.grafana.url}"`);
-      
       const baseUrl = `${config.grafana.url}/d/${job.dashboardId}`;
-      console.log(`🔍 Base URL: "${baseUrl}"`);
       const urlObj = new URL(baseUrl);
       
       // Fix URL if Grafana is on localhost - Docker can't access host's localhost directly
       if (urlObj.hostname === 'localhost' || urlObj.hostname === '127.0.0.1') {
-        console.log(`🔄 Transforming URL from ${urlObj.hostname}:${urlObj.port} to host.docker.internal:${urlObj.port}`);
+        await logToDatabase(job.id, 'INFO', 'Transforming localhost URL for Docker compatibility', {
+          originalHostname: urlObj.hostname,
+          newHostname: 'host.docker.internal'
+        });
         urlObj.hostname = 'host.docker.internal';
       }
 
@@ -277,7 +325,12 @@ class CronController {
       }
 
       const finalUrl = urlObj.toString();
-      console.log(`🌐 Final Grafana URL: ${finalUrl}`);
+      
+      await logToDatabase(job.id, 'INFO', 'Grafana URL built successfully', {
+        finalUrl,
+        dashboardId: job.dashboardId,
+        baseUrl: config.grafana.url
+      });
 
       return {
         url: finalUrl,
@@ -293,13 +346,24 @@ class CronController {
     try {
       if (job.deliveryMethod === 'EMAIL' && job.emailConfig) {
         await this.sendEmail(job.emailConfig, result.filePath);
-        await this.logToDatabase(job.id, 'INFO', 'Email delivery completed');
+        await logToDatabase(job.id, 'INFO', 'Email delivery completed', {
+          recipient: job.emailConfig.recipient,
+          subject: job.emailConfig.subject,
+          filePath: result.filePath
+        });
       } else if (job.deliveryMethod === 'SFTP' && job.sftpConfig) {
         await this.uploadToSftp(job.sftpConfig, result.filePath);
-        await this.logToDatabase(job.id, 'INFO', 'SFTP upload completed');
+        await logToDatabase(job.id, 'INFO', 'SFTP upload completed', {
+          host: job.sftpConfig.host,
+          path: job.sftpConfig.path,
+          filePath: result.filePath
+        });
       }
     } catch (error) {
-      await this.logToDatabase(job.id, 'ERROR', `Delivery failed: ${error.message}`);
+      await logToDatabase(job.id, 'ERROR', `Delivery failed: ${error.message}`, {
+        deliveryMethod: job.deliveryMethod,
+        errorStack: error.stack
+      });
       throw error; // Re-throw to trigger retry mechanism
     }
   }
@@ -307,16 +371,24 @@ class CronController {
   async sendEmail(emailConfig, filePath) {
     // TODO: Implement email sending logic
     // This would use nodemailer or similar
-    console.log(`📧 Would send email to ${emailConfig.recipient} with file ${filePath}`);
-    console.log(`📧 Subject: ${emailConfig.subject}`);
-    console.log(`📧 Body: ${emailConfig.body}`);
+    await logToDatabase('SYSTEM', 'INFO', 'Email delivery placeholder', {
+      recipient: emailConfig.recipient,
+      subject: emailConfig.subject,
+      body: emailConfig.body,
+      filePath
+    });
   }
 
   async uploadToSftp(sftpConfig, filePath) {
     // TODO: Implement SFTP upload logic
     // This would use ssh2-sftp-client or similar
-    console.log(`📤 Would upload to SFTP ${sftpConfig.host}:${sftpConfig.path} with file ${filePath}`);
-    console.log(`📤 Username: ${sftpConfig.username}`);
+    await logToDatabase('SYSTEM', 'INFO', 'SFTP upload placeholder', {
+      host: sftpConfig.host,
+      port: sftpConfig.port,
+      username: sftpConfig.username,
+      path: sftpConfig.path,
+      filePath
+    });
   }
 
   async updateJobStatus(jobId, status) {
@@ -328,22 +400,29 @@ class CronController {
           lastRun: new Date(),
         }
       });
+      await logToDatabase(jobId, 'INFO', `Job status updated to ${status}`);
     } catch (error) {
-      console.error(`Failed to update job status for ${jobId}:`, error);
+      await logToDatabase(jobId, 'ERROR', `Failed to update job status: ${error.message}`, {
+        stack: error.stack
+      });
     }
   }
 
   async createJobRun(jobId, status) {
     try {
-      return await this.prisma.jobRun.create({
+      const jobRun = await this.prisma.jobRun.create({
         data: {
           jobId,
           status,
           startedAt: new Date(),
         }
       });
+      await logToDatabase(jobId, 'INFO', 'Job run created', { jobRunId: jobRun.id });
+      return jobRun;
     } catch (error) {
-      console.error(`Failed to create job run for ${jobId}:`, error);
+      await logToDatabase(jobId, 'ERROR', `Failed to create job run: ${error.message}`, {
+        stack: error.stack
+      });
       return null;
     }
   }
@@ -360,39 +439,34 @@ class CronController {
           completedAt: new Date(),
         }
       });
-    } catch (error) {
-      console.error(`Failed to update job run ${jobRunId}:`, error);
-    }
-  }
-
-  async logToDatabase(jobId, level, message) {
-    try {
-      await this.prisma.jobLog.create({
-        data: {
-          jobId: jobId === 'SYSTEM' ? null : jobId,
-          level,
-          message,
-          timestamp: new Date(),
-        }
+      await logToDatabase('SYSTEM', 'INFO', 'Job run updated', {
+        jobRunId,
+        status,
+        hasError: !!error,
+        hasFilePath: !!filePath,
+        fileSize
       });
     } catch (error) {
-      console.error('Failed to log to database:', error);
+      await logToDatabase('SYSTEM', 'ERROR', `Failed to update job run: ${error.message}`, {
+        stack: error.stack
+      });
     }
   }
 
   async shutdown() {
-    console.log('🛑 Shutting down cron scheduler...');
+    await logToDatabase('SYSTEM', 'INFO', 'Shutting down cron scheduler...');
     
     // Stop all cron jobs
     for (const [jobId, cronTask] of this.activeJobs) {
       cronTask.stop();
+      await logToDatabase(jobId, 'INFO', 'Job stopped during shutdown');
     }
     
     this.activeJobs.clear();
     this.runningJobs.clear();
     
     await this.prisma.$disconnect();
-    console.log('✅ Cron scheduler shutdown complete');
+    await logToDatabase('SYSTEM', 'INFO', 'Cron scheduler shutdown complete');
   }
 
   // Health check method

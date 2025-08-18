@@ -1,3 +1,5 @@
+const { logToDatabase } = require('./logger');
+
 // Time range label to value mapping with from/to pairs
 const timeRangeMapping = {
   // Quick ranges (simple from/to)
@@ -48,8 +50,11 @@ const timeRangeMapping = {
  * @param {string} timeRange - The time range label (e.g., "Last 6 hours") or value (e.g., "6h")
  * @returns {object} - Object with from and to properties (e.g., { from: "now-6h", to: "now" })
  */
-function convertTimeRangeLabel(timeRange) {
+async function convertTimeRangeLabel(timeRange) {
   if (!timeRange) {
+    await logToDatabase('SYSTEM', 'WARNING', 'No time range provided, using default fallback', {
+      defaultRange: { from: "now-6h", to: "now" }
+    });
     return { from: "now-6h", to: "now" }; // Default fallback
   }
   
@@ -100,7 +105,10 @@ function convertTimeRangeLabel(timeRange) {
   }
   
   // If not found, return default
-  console.warn(`Unknown time range: ${timeRange}, using default`);
+  await logToDatabase('SYSTEM', 'WARNING', `Unknown time range: ${timeRange}, using default`, {
+    unknownRange: timeRange,
+    defaultRange: { from: "now-6h", to: "now" }
+  });
   return { from: "now-6h", to: "now" };
 }
 
