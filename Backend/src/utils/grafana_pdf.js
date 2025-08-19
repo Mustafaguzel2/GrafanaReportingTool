@@ -522,7 +522,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     });
 
     // Wait for any dynamic content to load
-    await page.waitForTimeout(2000);
+    await new Promise(resolve => setTimeout(resolve, 2000));
 
     // Scroll to bottom to ensure all content is loaded
     await page.evaluate(() => {
@@ -530,7 +530,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     });
 
     // Wait a bit more after scrolling
-    await page.waitForTimeout(1000);
+    await new Promise(resolve => setTimeout(resolve, 1000));
 
     // Create dynamic filename using dashboard ID from URL
     if (!outfile || outfile.includes('default_dashboard.pdf')) {
