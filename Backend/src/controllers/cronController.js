@@ -352,7 +352,7 @@ class CronController {
           filePath: result.filePath
         });
       } else if (job.deliveryMethod === 'SFTP' && job.sftpConfig) {
-        await this.uploadToSftp(job.sftpConfig, result.filePath);
+        await this.uploadToSftp(job.sftpConfig, result.filePath, job.id);
         await logToDatabase(job.id, 'INFO', 'SFTP upload completed', {
           host: job.sftpConfig.host,
           path: job.sftpConfig.path,
@@ -401,16 +401,29 @@ class CronController {
     }
   }
 
-  async uploadToSftp(sftpConfig, filePath) {
-    // TODO: Implement SFTP upload logic
-    // This would use ssh2-sftp-client or similar
-    await logToDatabase('SYSTEM', 'INFO', 'SFTP upload placeholder', {
-      host: sftpConfig.host,
-      port: sftpConfig.port,
-      username: sftpConfig.username,
-      path: sftpConfig.path,
-      filePath
-    });
+  async uploadToSftp(sftpConfig, filePath, jobId) {
+    try {
+      const SftpController = require('./sftpController');
+      const sftpController = new SftpController();
+      
+      const result = await sftpController.uploadFile(sftpConfig, filePath, jobId);
+      
+      await logToDatabase(jobId, 'INFO', 'SFTP upload completed successfully', {
+        host: sftpConfig.host,
+        path: sftpConfig.path,
+        filePath: result.remoteFilePath,
+        fileSize: result.fileSize
+      });
+
+      return result;
+    } catch (error) {
+      await logToDatabase(jobId, 'ERROR', `Failed to upload to SFTP: ${error.message}`, {
+        host: sftpConfig.host,
+        path: sftpConfig.path,
+        stack: error.stack
+      });
+      throw error;
+    }
   }
 
   async updateJobStatus(jobId, status) {
