@@ -8,6 +8,7 @@ import {
   FormDescription,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useSearchParams } from "react-router-dom";
 
 const FormRow = ({
@@ -18,6 +19,7 @@ const FormRow = ({
   placeholder,
   rules,
   description,
+  type = "input",
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -37,6 +39,9 @@ const FormRow = ({
     }
   }, [searchParams, name, form]);
 
+  const inputClasses = "h-12 bg-gradient-to-r from-background to-muted/20 border-2 border-muted/30 hover:border-primary/40 focus:border-primary/60 transition-all duration-300 ease-in-out shadow-sm hover:shadow-md focus:shadow-lg focus:shadow-primary/20 rounded-xl px-4 text-base font-medium placeholder:text-muted-foreground/60 group-hover:bg-gradient-to-r group-hover:from-background group-hover:to-muted/30";
+  const textareaClasses = "min-h-24 max-h-48 max-w-80 bg-gradient-to-r from-background to-muted/20 border-2 border-muted/30 hover:border-primary/40 focus:border-primary/60 transition-all duration-300 ease-in-out shadow-sm hover:shadow-md focus:shadow-lg focus:shadow-primary/20 rounded-xl px-4 py-3 text-base font-medium placeholder:text-muted-foreground/60 group-hover:bg-gradient-to-r group-hover:from-background group-hover:to-muted/30 resize-y overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words";
+
   return (
     <FormField
       control={form.control}
@@ -49,16 +54,29 @@ const FormRow = ({
           </FormLabel>
           <FormControl>
             <div className="relative">
-              <Input
-                disabled={disabled}
-                {...field}
-                placeholder={placeholder}
-                className="h-12 bg-gradient-to-r from-background to-muted/20 border-2 border-muted/30 hover:border-primary/40 focus:border-primary/60 transition-all duration-300 ease-in-out shadow-sm hover:shadow-md focus:shadow-lg focus:shadow-primary/20 rounded-xl px-4 text-base font-medium placeholder:text-muted-foreground/60 group-hover:bg-gradient-to-r group-hover:from-background group-hover:to-muted/30"
-                onChange={(e) => {
-                  field.onChange(e);
-                  handleChange(e);
-                }}
-              />
+              {type === "textarea" ? (
+                <Textarea
+                  disabled={disabled}
+                  {...field}
+                  placeholder={placeholder}
+                  className={textareaClasses}
+                  onChange={(e) => {
+                    field.onChange(e);
+                    handleChange(e);
+                  }}
+                />
+              ) : (
+                <Input
+                  disabled={disabled}
+                  {...field}
+                  placeholder={placeholder}
+                  className={inputClasses}
+                  onChange={(e) => {
+                    field.onChange(e);
+                    handleChange(e);
+                  }}
+                />
+              )}
               <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-primary/5 to-primary/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"></div>
             </div>
           </FormControl>

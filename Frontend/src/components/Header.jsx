@@ -28,16 +28,16 @@ const Header = () => {
               {/* Logo Container */}
               <img
                 src={logo}
-                alt="Grafana PDF Exporter"
+                alt="A1 Dashboard Scheduler"
                 className="w-10 h-10 rounded-lg"
               />
               {/* Brand Text */}
               <div className="flex flex-col">
                 <h1 className="text-xl font-bold bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-                  Grafana PDF Exporter
+                  A1 Dashboard Scheduler
                 </h1>
                 <p className="text-xs text-muted-foreground font-medium">
-                  Automated Dashboard Reports
+                  Automated Dashboard Scheduler
                 </p>
               </div>
             </div>
