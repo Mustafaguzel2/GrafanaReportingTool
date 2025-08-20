@@ -69,6 +69,7 @@ const FormRow = ({
                 <Input
                   disabled={disabled}
                   {...field}
+                  type={type === "password" ? "password" : "text"}
                   placeholder={placeholder}
                   className={inputClasses}
                   onChange={(e) => {
