@@ -10,20 +10,21 @@ class EmailTemplate {
    * Generate HTML email template for job completion
    * @param {Object} emailConfig - Email configuration from database
    * @param {Object} jobDetails - Job details for template variables
+   * @param {string} logoBase64 - Base64 encoded logo (optional)
    * @returns {string} HTML email content
    */
-  static generateJobCompletionEmail(emailConfig, jobDetails) {
+  static generateJobCompletionEmail(emailConfig, jobDetails, logoBase64 = '') {
     const {
       companyName,
       dashboardId,
       dateRange,
       completionTime,
       fileSize,
-      fileName
+      fileName,
     } = jobDetails;
 
     const htmlBody = emailConfig.body || this.getDefaultBody();
-    
+
     // Replace template variables
     const processedBody = this.replaceTemplateVariables(htmlBody, {
       companyName,
@@ -31,10 +32,10 @@ class EmailTemplate {
       dateRange,
       completionTime: completionTime || new Date().toLocaleString(),
       fileSize: this.formatFileSize(fileSize),
-      fileName: fileName || 'report.pdf'
+      fileName: fileName || "report.pdf",
     });
 
-    return this.wrapInEmailTemplate(processedBody, emailConfig.subject);
+    return this.wrapInEmailTemplate(processedBody, emailConfig.subject, logoBase64);
   }
 
   /**
@@ -66,11 +67,21 @@ class EmailTemplate {
   static replaceTemplateVariables(body, variables) {
     let processedBody = body;
     
-    Object.entries(variables).forEach(([key, value]) => {
-      const placeholder = `{{${key}}}`;
-      processedBody = processedBody.replace(new RegExp(placeholder, 'g'), value || '');
-    });
+    // Add dashboard title to available variables
+    const allVariables = {
+      ...variables,
+      dashboardTitle: variables.dashboardTitle || variables.dashboardId || 'Dashboard'
+    };
     
+    // Replace all template variables
+    Object.entries(allVariables).forEach(([key, value]) => {
+      const placeholder = `{{${key}}}`;
+      processedBody = processedBody.replace(
+        new RegExp(placeholder, "g"),
+        value || ""
+      );
+    });
+
     return processedBody;
   }
 
@@ -78,9 +89,10 @@ class EmailTemplate {
    * Wrap email body in a complete HTML template
    * @param {string} body - Email body content
    * @param {string} subject - Email subject
+   * @param {string} logoBase64 - Base64 encoded logo (optional)
    * @returns {string} Complete HTML email
    */
-  static wrapInEmailTemplate(body, subject) {
+  static wrapInEmailTemplate(body, subject, logoBase64 = '') {
     return `
       <!DOCTYPE html>
       <html lang="en">
@@ -105,15 +117,12 @@ class EmailTemplate {
             box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
           }
           .header {
-            border-bottom: 2px solid #007bff;
+            border-bottom: 2px solid #ff0000;
+            align-items: center;
+            justify-content: center;
             padding-bottom: 20px;
             margin-bottom: 30px;
-          }
-          .header h1 {
-            color: #007bff;
-            margin: 0;
-            font-size: 24px;
-            font-weight: 600;
+            text-align: center;
           }
           .content {
             margin-bottom: 30px;
@@ -163,8 +172,7 @@ class EmailTemplate {
       <body>
         <div class="email-container">
           <div class="header">
-            <h1>📊 Grafana Report</h1>
-            <div class="success-badge">✅ Report Generated Successfully</div>
+            ${logoBase64 ? `<img src="data:image/png;base64,${logoBase64}" alt="Company Logo" style="max-width: 150px; height: auto; margin-bottom: 20px;">` : ''}
           </div>
           
           <div class="content">
@@ -172,12 +180,13 @@ class EmailTemplate {
           </div>
           
           <div class="attachment-info">
-            <strong>📎 Attachment:</strong> A PDF report has been attached to this email.
+            <strong>📎 Attachment:</strong> report has been attached to this email.
           </div>
           
           <div class="footer">
-            <p>This is an automated message from the Grafana PDF Exporter system.</p>
-            <p>Generated on: ${new Date().toLocaleString(undefined, { timeZone: timezone })}</p>
+            <p>Generated on: ${new Date().toLocaleString(undefined, {
+              timeZone: timezone,
+            })}</p>
           </div>
         </div>
       </body>
@@ -190,15 +199,11 @@ class EmailTemplate {
    * @param {Object} emailConfig - Email configuration
    * @param {Object} jobDetails - Job details
    * @param {string} errorMessage - Error message
+   * @param {string} logoBase64 - Base64 encoded logo (optional)
    * @returns {string} HTML email content
    */
-  static generateErrorEmail(emailConfig, jobDetails, errorMessage) {
-    const {
-      companyName,
-      dashboardId,
-      dateRange,
-      errorTime
-    } = jobDetails;
+  static generateErrorEmail(emailConfig, jobDetails, errorMessage, logoBase64 = '') {
+    const { companyName, dashboardId, dateRange, errorTime } = jobDetails;
 
     const errorBody = `
       <p>Hello,</p>
@@ -209,7 +214,9 @@ class EmailTemplate {
         <ul>
           <li><strong>Dashboard ID:</strong> ${dashboardId}</li>
           <li><strong>Date Range:</strong> ${dateRange}</li>
-          <li><strong>Error Time:</strong> ${errorTime || new Date().toLocaleString()}</li>
+          <li><strong>Error Time:</strong> ${
+            errorTime || new Date().toLocaleString()
+          }</li>
         </ul>
       </div>
       
@@ -225,7 +232,7 @@ class EmailTemplate {
       <p>Best regards,<br>Grafana PDF Exporter</p>
     `;
 
-    return this.wrapInEmailTemplate(errorBody, 'Report Generation Failed');
+    return this.wrapInEmailTemplate(errorBody, "Report Generation Failed", logoBase64);
   }
 
   /**
@@ -234,11 +241,11 @@ class EmailTemplate {
    * @returns {string} Formatted file size
    */
   static formatFileSize(bytes) {
-    if (!bytes) return 'Unknown';
-    
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    if (!bytes) return "Unknown";
+
+    const sizes = ["Bytes", "KB", "MB", "GB"];
     const i = Math.floor(Math.log(bytes) / Math.log(1024));
-    return Math.round(bytes / Math.pow(1024, i) * 100) / 100 + ' ' + sizes[i];
+    return Math.round((bytes / Math.pow(1024, i)) * 100) / 100 + " " + sizes[i];
   }
 
   /**
@@ -249,12 +256,12 @@ class EmailTemplate {
   static generatePlainText(htmlContent) {
     // Simple HTML to text conversion
     return htmlContent
-      .replace(/<[^>]*>/g, '') // Remove HTML tags
-      .replace(/&nbsp;/g, ' ') // Replace &nbsp; with space
-      .replace(/&amp;/g, '&') // Replace &amp; with &
-      .replace(/&lt;/g, '<') // Replace &lt; with <
-      .replace(/&gt;/g, '>') // Replace &gt; with >
-      .replace(/\s+/g, ' ') // Replace multiple spaces with single space
+      .replace(/<[^>]*>/g, "") // Remove HTML tags
+      .replace(/&nbsp;/g, " ") // Replace &nbsp; with space
+      .replace(/&amp;/g, "&") // Replace &amp; with &
+      .replace(/&lt;/g, "<") // Replace &lt; with <
+      .replace(/&gt;/g, ">") // Replace &gt; with >
+      .replace(/\s+/g, " ") // Replace multiple spaces with single space
       .trim();
   }
 }

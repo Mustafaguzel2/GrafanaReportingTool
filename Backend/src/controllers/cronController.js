@@ -244,16 +244,22 @@ class CronController {
         script.on('message', async (message) => {
           if (message.success) {
             const pdfPath = message.path;
+            const dashboardTitle = message.dashboardTitle;
+            const dashboardId = message.dashboardId;
             const fileSize = message.fileSize || 0;
             
             await logToDatabase(job.id, 'INFO', 'PDF generated successfully', {
               pdfPath,
+              dashboardTitle,
+              dashboardId,
               fileSize,
               generationTime: new Date().toISOString()
             });
             resolve({
               filePath: pdfPath,
-              fileSize: fileSize
+              fileSize: fileSize,
+              dashboardTitle: dashboardTitle,
+              dashboardId: dashboardId
             });
           } else {
             await logToDatabase(job.id, 'ERROR', `PDF generation failed: ${message.error}`);
@@ -345,7 +351,7 @@ class CronController {
   async handleDelivery(job, result) {
     try {
       if (job.deliveryMethod === 'EMAIL' && job.emailConfig) {
-        await this.sendEmail(job.emailConfig, result.filePath, job);
+        await this.sendEmail(job.emailConfig, result.filePath, job, result);
         await logToDatabase(job.id, 'INFO', 'Email delivery completed', {
           recipient: job.emailConfig.recipient,
           subject: job.emailConfig.subject,
@@ -368,7 +374,7 @@ class CronController {
     }
   }
 
-  async sendEmail(emailConfig, filePath, job) {
+  async sendEmail(emailConfig, filePath, job, pdfResult) {
     try {
       const EmailController = require('./emailController');
       const emailController = new EmailController();
@@ -377,21 +383,22 @@ class CronController {
         jobId: job.id,
         companyName: job.companyName,
         dashboardId: job.dashboardId,
+        dashboardTitle: pdfResult.dashboardTitle || job.dashboardTitle,
         dateRange: job.dateRange,
         completionTime: new Date().toLocaleString(),
         fileSize: job.fileSize || 0,
         fileName: path.basename(filePath)
       };
 
-      const result = await emailController.sendJobCompletionEmail(emailConfig, filePath, jobDetails);
+      const emailResult = await emailController.sendJobCompletionEmail(emailConfig, filePath, jobDetails);
       
       await logToDatabase(job.id, 'INFO', 'Email sent successfully', {
         recipient: emailConfig.recipient,
         subject: emailConfig.subject,
-        messageId: result.messageId
+        messageId: emailResult.messageId
       });
 
-      return result;
+      return emailResult;
     } catch (error) {
       await logToDatabase(job.id, 'ERROR', `Failed to send email: ${error.message}`, {
         recipient: emailConfig.recipient,

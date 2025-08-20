@@ -119,7 +119,13 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
 
     // Try to get the actual dashboard title from the page, but fallback to dashboard ID
     const dashboardTitle = await page.evaluate(() => {
-      // Try multiple selectors for the dashboard title
+      // First try document title which often has the dashboard name
+      const docTitle = document.title;
+      if (docTitle && !docTitle.toLowerCase().includes('grafana')) {
+        return docTitle.split(' - ')[0].trim();
+      }
+      
+      // Try standard selectors
       const titleSelectors = [
         'h1[data-testid="page-toolbar-title"]',
         '.page-toolbar h1.dashboard-title',
@@ -127,35 +133,60 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         '.page-toolbar-title',
         '.dashboard-title',
         'div[data-testid="page-toolbar-title"]',
-        '.css-1m68e44', // Common Grafana class for dashboard title
-        '.css-1mh2kox'  // Another common Grafana class for dashboard title
+        '.css-1m68e44',
+        '.css-1mh2kox'
       ];
-
+      
       for (const selector of titleSelectors) {
         const element = document.querySelector(selector);
         if (element?.textContent?.trim()) {
           return element.textContent.trim();
         }
       }
-
-      // If still not found, try to get from breadcrumb or URL
+      
+      // Try to find any element with data-testid containing "Test"
+      const testElements = document.querySelectorAll('[data-testid*="Test"]');
+      for (const el of testElements) {
+        const testId = el.getAttribute('data-testid');
+        if (testId && testId.includes('Test')) {
+          // Extract the text after "Test" in the data-testid
+          const match = testId.match(/Test\s+([A-Za-z0-9\s]+)/);
+          if (match && match[1]) {
+            return match[1].trim();
+          }
+          // If no match but element has text, use that
+          if (el.textContent?.trim()) {
+            return el.textContent.trim();
+          }
+        }
+      }
+      
+      // Try breadcrumb
       const breadcrumb = document.querySelector('.breadcrumb-item-text');
       if (breadcrumb?.textContent?.trim()) {
         return breadcrumb.textContent.trim();
       }
-
-      // If no title found, try to get from document title
-      const docTitle = document.title;
-      if (docTitle && !docTitle.toLowerCase().includes('grafana')) {
-        return docTitle.split(' - ')[0].trim();
+      
+      // Last resort: Try to extract title from the URL
+      try {
+        const urlPath = window.location.pathname;
+        const parts = urlPath.split('/');
+        if (parts.length > 3 && parts[1] === 'd') {
+          const slug = parts[3];
+          if (slug && slug !== 'edit' && slug.length > 1) {
+            return slug.replace(/-/g, ' ').replace(/^\w/, c => c.toUpperCase());
+          }
+        }
+      } catch (e) {
+        // Ignore URL parsing errors
       }
-
+      
       return null; // Return null if no title found
     });
 
-    // Use dashboard ID if no title found, or combine both
+    // Use dashboard title if found, otherwise use dashboard ID
     const finalDashboardTitle = dashboardTitle && dashboardTitle !== 'Untitled Dashboard' 
-      ? `${dashboardTitle} (ID: ${dashboardId})`
+      ? dashboardTitle
       : `Dashboard ${dashboardId}`;
 
     await logToDatabase('SYSTEM', 'INFO', 'Final dashboard title determined', { 
@@ -532,12 +563,23 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     // Wait a bit more after scrolling
     await new Promise(resolve => setTimeout(resolve, 1000));
 
-    // Create dynamic filename using dashboard ID from URL
+    // Create dynamic filename using dashboard title
     if (!outfile || outfile.includes('default_dashboard.pdf')) {
-      // Use the dashboard ID we already extracted earlier
       const sanitizedTimeRange = timeRangeText.replace(/[^a-zA-Z0-9]/g, '_');
-      outfile = path.join(outputDir, `Dashboard_${dashboardId}_${sanitizedTimeRange}.pdf`);
-      await logToDatabase('SYSTEM', 'INFO', 'Generated dynamic filename', { outfile });
+      
+      // Use dashboard title if available, otherwise use dashboard ID
+      if (dashboardTitle && dashboardTitle !== 'Untitled Dashboard') {
+        const sanitizedTitle = dashboardTitle.replace(/[^a-zA-Z0-9\s]/g, '_').replace(/\s+/g, '_');
+        outfile = path.join(outputDir, `${sanitizedTitle}_${sanitizedTimeRange}.pdf`);
+      } else {
+        outfile = path.join(outputDir, `Dashboard_${dashboardId}_${sanitizedTimeRange}.pdf`);
+      }
+      
+      await logToDatabase('SYSTEM', 'INFO', 'Generated dynamic filename', { 
+        outfile,
+        dashboardTitle,
+        dashboardId 
+      });
     }
 
     // Generate PDF with full height
@@ -565,7 +607,12 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     if (typeof outfile !== "string") {
       throw new Error("Output file path is not a string.");
     }
-    process.send({ success: true, path: outfile });
+    process.send({ 
+      success: true, 
+      path: outfile,
+      dashboardTitle: finalDashboardTitle,
+      dashboardId: dashboardId
+    });
   } catch (error) {
     await logToDatabase('SYSTEM', 'ERROR', 'Error during PDF generation', {
       error: error.message,
