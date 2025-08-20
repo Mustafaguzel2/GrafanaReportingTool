@@ -54,7 +54,6 @@ class EmailTemplate {
         <li><strong>File Size:</strong> {{fileSize}}</li>
       </ul>
       <p>The PDF report is attached to this email.</p>
-      <p>Best regards,<br>Grafana PDF Exporter</p>
     `;
   }
 

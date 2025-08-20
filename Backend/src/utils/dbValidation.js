@@ -1,16 +1,57 @@
-const { handleError } = require('./logger');
+const { handleError } = require("./logger");
 
-const validateJobData = (data) => {
+const validateJobData = (data, isUpdate = false) => {
   const errors = [];
 
-  if (!data.dashboardId) errors.push("dashboardId is required");
-  if (!data.companyName) errors.push("companyName is required");
-  if (!data.dateRange) errors.push("dateRange is required");
-  if (!data.cron) errors.push("cron is required");
-  if (!data.deliveryMethod) errors.push("deliveryMethod is required");
+  // For updates, only validate fields that are provided
+  if (!isUpdate) {
+    if (!data.dashboardId) errors.push("dashboardId is required");
+    if (!data.companyName) errors.push("companyName is required");
+    if (!data.dateRange) errors.push("dateRange is required");
+    if (!data.cron) errors.push("cron is required");
+    if (!data.deliveryMethod) errors.push("deliveryMethod is required");
+    if (data.deliveryMethod === "EMAIL" && !data.emailConfig)
+      errors.push("emailConfig is required");
+    if (data.deliveryMethod === "SFTP" && !data.sftpConfig)
+      errors.push("sftpConfig is required");
+  } else {
+    // For updates, only validate if the field is provided
+    if (data.dashboardId !== undefined && !data.dashboardId)
+      errors.push("dashboardId cannot be empty");
+    if (data.companyName !== undefined && !data.companyName)
+      errors.push("companyName cannot be empty");
+    if (data.dateRange !== undefined && !data.dateRange)
+      errors.push("dateRange cannot be empty");
+    if (data.cron !== undefined && !data.cron)
+      errors.push("cron cannot be empty");
+    if (data.deliveryMethod !== undefined && !data.deliveryMethod)
+      errors.push("deliveryMethod cannot be empty");
+    
+    // Fix: Check for uppercase values and validate configs properly
+    if (data.deliveryMethod === "EMAIL" && data.emailConfig) {
+      // Only validate if emailConfig has meaningful data
+      const hasEmailData = Object.values(data.emailConfig).some(val => val && val.trim() !== '');
+      if (hasEmailData) {
+        const emailErrors = validateEmailConfig(data.emailConfig);
+        errors.push(...emailErrors);
+      }
+    }
+    if (data.deliveryMethod === "SFTP" && data.sftpConfig) {
+      // Only validate if sftpConfig has meaningful data
+      const hasSftpData = Object.values(data.sftpConfig).some(val => val && val.toString().trim() !== '');
+      if (hasSftpData) {
+        const sftpErrors = validateSftpConfig(data.sftpConfig);
+        errors.push(...sftpErrors);
+      }
+    }
+  }
 
-  if (data.deliveryMethod && !["EMAIL", "SFTP"].includes(data.deliveryMethod)) {
-    errors.push("deliveryMethod must be either EMAIL or SFTP");
+  // Handle both uppercase and lowercase deliveryMethod values
+  if (data.deliveryMethod) {
+    const normalizedDeliveryMethod = data.deliveryMethod.toUpperCase();
+    if (!["EMAIL", "SFTP"].includes(normalizedDeliveryMethod)) {
+      errors.push("deliveryMethod must be either EMAIL or SFTP");
+    }
   }
 
   return errors;
@@ -41,8 +82,11 @@ const validateSftpConfig = (data) => {
   if (!data.password) errors.push("password is required");
   if (!data.path) errors.push("path is required");
 
-  if (data.port && (isNaN(data.port) || data.port < 1 || data.port > 65535)) {
-    errors.push("port must be a valid port number (1-65535)");
+  if (data.port) {
+    const portNum = parseInt(data.port);
+    if (isNaN(portNum) || portNum < 1 || portNum > 65535) {
+      errors.push("port must be a valid port number (1-65535)");
+    }
   }
 
   return errors;
