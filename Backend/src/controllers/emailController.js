@@ -97,8 +97,15 @@ class EmailController {
         throw new Error(`PDF file not found: ${filePath}`);
       }
 
+      // Read logo file for embedding in email
+      const logoPath = path.join(__dirname, '..', 'public', 'images', 'Reporting_A1_logo.png');
+      let logoBase64 = '';
+      if (fs.existsSync(logoPath)) {
+        logoBase64 = fs.readFileSync(logoPath, { encoding: 'base64' });
+      }
+
       // Generate email content
-      const htmlContent = EmailTemplate.generateJobCompletionEmail(emailConfig, jobDetails);
+      const htmlContent = EmailTemplate.generateJobCompletionEmail(emailConfig, jobDetails, logoBase64);
       const plainTextContent = EmailTemplate.generatePlainText(htmlContent);
 
       // Prepare email options
@@ -155,8 +162,15 @@ class EmailController {
         await this.initializeTransporter();
       }
 
+      // Read logo file for embedding in email
+      const logoPath = path.join(__dirname, '..', 'public', 'images', 'Reporting_A1_logo.png');
+      let logoBase64 = '';
+      if (fs.existsSync(logoPath)) {
+        logoBase64 = fs.readFileSync(logoPath, { encoding: 'base64' });
+      }
+
       // Generate error email content
-      const htmlContent = EmailTemplate.generateErrorEmail(emailConfig, jobDetails, errorMessage);
+      const htmlContent = EmailTemplate.generateErrorEmail(emailConfig, jobDetails, errorMessage, logoBase64);
       const plainTextContent = EmailTemplate.generatePlainText(htmlContent);
 
       // Prepare email options
@@ -241,11 +255,30 @@ class EmailController {
    * @returns {string} Generated filename
    */
   generateAttachmentFilename(jobDetails) {
-    const { companyName, dashboardId, dateRange } = jobDetails;
+    const { companyName, dashboardId, dashboardTitle, dateRange, fileName } = jobDetails;
     const date = new Date().toISOString().split('T')[0];
     const sanitizedCompany = companyName.replace(/[^a-zA-Z0-9]/g, '_');
     const sanitizedRange = dateRange.replace(/[^a-zA-Z0-9]/g, '_');
     
+    // Use dashboard title if available
+    if (dashboardTitle) {
+      const sanitizedTitle = dashboardTitle.replace(/[^a-zA-Z0-9\s]/g, '_').replace(/\s+/g, '_');
+      return `${sanitizedTitle}_${sanitizedCompany}_${sanitizedRange}_${date}.pdf`;
+    }
+    
+    // If we have a fileName that contains the dashboard title, use it
+    if (fileName && !fileName.includes('Dashboard_') && !fileName.includes('default_dashboard')) {
+      // Extract dashboard title from the filename (remove extension and time range)
+      const baseFileName = fileName.replace('.pdf', '');
+      const parts = baseFileName.split('_');
+      if (parts.length > 1) {
+        // Remove the last part (time range) and use the rest as dashboard title
+        const dashboardTitle = parts.slice(0, -1).join('_');
+        return `${dashboardTitle}_${sanitizedCompany}_${sanitizedRange}_${date}.pdf`;
+      }
+    }
+    
+    // Fallback to original format
     return `report_${sanitizedCompany}_${dashboardId}_${sanitizedRange}_${date}.pdf`;
   }
 

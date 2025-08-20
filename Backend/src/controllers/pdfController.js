@@ -53,16 +53,24 @@ const generatePdf = async (req, res) => {
         script.on('message', async (message) => {
             if (message.success) {
                 const pdfPath = message.path;
+                const dashboardTitle = message.dashboardTitle;
+                const dashboardId = message.dashboardId;
                 const pdfUrl = `${req.protocol}://${req.get('host')}/output/${path.basename(pdfPath)}`;
                 
                 await logToDatabase('SYSTEM', 'INFO', 'PDF generated successfully', {
                     pdfPath,
                     pdfUrl,
+                    dashboardTitle,
+                    dashboardId,
                     fileSize: message.fileSize || 0,
                     generationTime: new Date().toISOString()
                 });
                 
-                res.json({ pdfUrl });
+                res.json({ 
+                    pdfUrl,
+                    dashboardTitle,
+                    dashboardId
+                });
             } else {
                 await logToDatabase('SYSTEM', 'ERROR', `PDF generation failed: ${message.error}`, {
                     originalUrl: requestUrl,
