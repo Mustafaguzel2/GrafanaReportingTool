@@ -146,7 +146,7 @@ const FormComponent = ({ onJobCreated }) => {
           <div className="bg-gradient-to-br from-card/90 to-card/50 backdrop-blur-sm border-2 border-primary/10 rounded-2xl p-4 md:p-8 shadow-xl shadow-primary/5 max-h-[85vh] overflow-y-auto">
             <Form {...form} className="space-y-6">
               <FormDescription className="bg-gradient-to-br from-primary/80 to-primary/40 bg-clip-text text-transparent text-xl text-center mb-6 font-medium">
-                Configure automated PDF exports for your Grafana dashboards
+                Configure automated PDF exports for your dashboards
               </FormDescription>
               <form
                 className="space-y-6"
@@ -328,6 +328,7 @@ const FormComponent = ({ onJobCreated }) => {
                           name="email.body"
                           label="Email Body *"
                           placeholder="Enter email body"
+                          type="textarea"
                           rules={{
                             required:
                               activeTab === "email"
