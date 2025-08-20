@@ -11,7 +11,7 @@ class CronController {
     this.prisma = new PrismaClient();
     this.activeJobs = new Map(); // jobId -> cronTask
     this.runningJobs = new Set(); // Track currently executing jobs
-    this.maxConcurrentJobs = 100;
+    this.maxConcurrentJobs = 500;
     this.maxRetries = 3;
   }
 

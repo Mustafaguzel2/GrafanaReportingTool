@@ -38,6 +38,15 @@ const createJob = async (req, res) => {
     // Extract email and SFTP configs from request
     const { emailConfig, sftpConfig, ...jobFields } = jobData;
 
+    // Helper function to prepare SFTP config for database
+    const prepareSftpConfig = (config) => {
+      if (!config) return config;
+      return {
+        ...config,
+        port: parseInt(config.port) || 22 // Convert port to integer, default to 22 if invalid
+      };
+    };
+
     // Create job with related configs
     const job = await prisma.job.create({
       data: {
@@ -49,7 +58,7 @@ const createJob = async (req, res) => {
           : undefined,
         sftpConfig: sftpConfig
           ? {
-              create: sftpConfig,
+              create: prepareSftpConfig(sftpConfig),
             }
           : undefined,
       },
@@ -116,7 +125,12 @@ const getJob = async (req, res) => {
     await logToDatabase('SYSTEM', 'INFO', 'Job retrieved successfully', { 
       jobId: id,
       companyName: job.companyName,
-      status: job.status
+      status: job.status,
+      deliveryMethod: job.deliveryMethod,
+      emailConfig: job.emailConfig,
+      sftpConfig: job.sftpConfig,
+      cron: job.cron,
+      dateRange: job.dateRange,
     });
 
     res.json({
@@ -134,7 +148,7 @@ const getJobs = async (req, res) => {
     const { searchTerm } = req.params;
     const {
       page = 1,
-      limit = 10,
+      limit = 5,
       status,
       deliveryMethod,
       companyName,
@@ -261,11 +275,21 @@ const updateJob = async (req, res) => {
 
     // Validate job data if provided
     if (Object.keys(updateData).length > 0) {
-      const validationErrors = validateJobData(updateData);
+      await logToDatabase('SYSTEM', 'INFO', 'Validating update data', { 
+        jobId: id, 
+        updateData: updateData,
+        deliveryMethod: updateData.deliveryMethod,
+        hasEmailConfig: !!updateData.emailConfig,
+        hasSftpConfig: !!updateData.sftpConfig
+      });
+      
+      const validationErrors = validateJobData(updateData, true); // true for update
+      
       if (validationErrors.length > 0) {
         await logToDatabase('SYSTEM', 'WARNING', 'Job update validation failed', { 
           jobId: id, 
-          errors: validationErrors 
+          errors: validationErrors,
+          updateData: updateData
         });
         return res.status(400).json({
           success: false,
@@ -273,42 +297,85 @@ const updateJob = async (req, res) => {
           details: validationErrors,
         });
       }
+      
+      await logToDatabase('SYSTEM', 'INFO', 'Update data validation passed', { 
+        jobId: id 
+      });
     }
 
     // Extract email and SFTP configs from request
     const { emailConfig, sftpConfig, ...jobFields } = updateData;
 
-    // Update job and related configs
-    const updatedJob = await prisma.job.update({
-      where: { id },
-      data: {
-        ...jobFields,
-        emailConfig: emailConfig
-          ? {
-              upsert: {
-                create: emailConfig,
-                update: emailConfig,
-              },
-            }
-          : undefined,
-        sftpConfig: sftpConfig
-          ? {
-              upsert: {
-                create: sftpConfig,
-                update: sftpConfig,
-              },
-            }
-          : undefined,
-      },
-      include: {
-        emailConfig: true,
-        sftpConfig: true,
-        jobRuns: {
-          orderBy: { startedAt: "desc" },
-          take: 5,
-        },
-      },
+    // Helper function to check if config object has meaningful data
+    const hasConfigData = (config) => {
+      return config && typeof config === 'object' && Object.values(config).some(val => val !== null && val !== undefined && val !== '');
+    };
+
+    // Helper function to prepare SFTP config for database
+    const prepareSftpConfig = (config) => {
+      if (!config) return config;
+      return {
+        ...config,
+        port: parseInt(config.port) || 22 // Convert port to integer, default to 22 if invalid
+      };
+    };
+
+    // Log the data being sent to Prisma
+    await logToDatabase('SYSTEM', 'INFO', 'Attempting Prisma update', {
+      jobId: id,
+      jobFields: jobFields,
+      emailConfig: emailConfig,
+      sftpConfig: sftpConfig,
+      hasEmailConfig: hasConfigData(emailConfig),
+      hasSftpConfig: hasConfigData(sftpConfig),
+      sftpPortType: sftpConfig?.port ? typeof sftpConfig.port : 'undefined',
+      sftpPortValue: sftpConfig?.port
     });
+
+    // Update job and related configs
+    let updatedJob;
+    try {
+      updatedJob = await prisma.job.update({
+        where: { id },
+        data: {
+          ...jobFields,
+          emailConfig: hasConfigData(emailConfig)
+            ? {
+                upsert: {
+                  create: emailConfig,
+                  update: emailConfig,
+                },
+              }
+            : undefined,
+          sftpConfig: hasConfigData(sftpConfig)
+            ? {
+                upsert: {
+                  create: prepareSftpConfig(sftpConfig),
+                  update: prepareSftpConfig(sftpConfig),
+                },
+              }
+            : undefined,
+        },
+        include: {
+          emailConfig: true,
+          sftpConfig: true,
+          jobRuns: {
+            orderBy: { startedAt: "desc" },
+            take: 5,
+          },
+        },
+      });
+    } catch (prismaError) {
+      await logToDatabase('SYSTEM', 'ERROR', 'Prisma update failed', {
+        jobId: id,
+        error: prismaError.message,
+        code: prismaError.code,
+        meta: prismaError.meta,
+        sftpConfig: sftpConfig,
+        preparedSftpConfig: hasConfigData(sftpConfig) ? prepareSftpConfig(sftpConfig) : null
+      });
+      throw prismaError;
+    }
 
     await logToDatabase(id, 'INFO', 'Job updated successfully', {
       jobId: id,
@@ -452,7 +519,7 @@ const updateEmailConfig = async (req, res) => {
     });
 
     // Validate email config
-    const validationErrors = validateEmailConfig(configData);
+    const validationErrors = validateEmailConfig(configData.emailConfig);
     if (validationErrors.length > 0) {
       await logToDatabase('SYSTEM', 'WARNING', 'Email config validation failed', { 
         jobId, 
@@ -505,7 +572,7 @@ const updateSftpConfig = async (req, res) => {
     });
 
     // Validate SFTP config
-    const validationErrors = validateSftpConfig(configData);
+    const validationErrors = validateSftpConfig(configData.sftpConfig);
     if (validationErrors.length > 0) {
       await logToDatabase('SYSTEM', 'WARNING', 'SFTP config validation failed', { 
         jobId, 
