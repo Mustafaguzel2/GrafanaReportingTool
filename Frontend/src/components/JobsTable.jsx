@@ -10,6 +10,7 @@ import {
   TooltipTrigger,
   TooltipContent,
 } from "./ui/tooltip";
+import Pagination from "./Pagination";
 
 const JobsTable = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -17,24 +18,48 @@ const JobsTable = () => {
   const [loading, setLoading] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedJob, setSelectedJob] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [jobsPerPage] = useState(5);
+  const [paginationLoading, setPaginationLoading] = useState(false);
 
-  const fetchJobs = async (searchTerm) => {
+  const fetchJobs = async (searchTerm, page = currentPage) => {
     try {
+      setPaginationLoading(true);
       const response = await fetch(
-        `${import.meta.env.VITE_BACKEND_URL}/jobs/search/${searchTerm}`,
+        `${
+          import.meta.env.VITE_BACKEND_URL
+        }/jobs/search/${searchTerm}?page=${page}&limit=${jobsPerPage}`,
         {
           method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+          },
         }
       );
       if (!response.ok) {
         throw new Error("Failed to fetch jobs");
       }
-      const data = await response.json();
-      setJobs(data.data || data); // Handle both wrapped and unwrapped responses
+      const jobsData = await response.json();
+      setJobs(jobsData.data || jobsData); // Handle both wrapped and unwrapped responses
+
+      // Handle pagination from response
+      if (jobsData.pagination) {
+        setTotalPages(jobsData.pagination.totalPages);
+        setCurrentPage(jobsData.pagination.page);
+      } else {
+        // Fallback for backward compatibility
+        setTotalPages(
+          Math.ceil((jobsData.totalCount || jobsData.length) / jobsPerPage)
+        );
+        setCurrentPage(page);
+      }
     } catch (error) {
       toast.error("Error fetching jobs", {
         description: error.message,
       });
+    } finally {
+      setPaginationLoading(false);
     }
   };
 
@@ -46,7 +71,7 @@ const JobsTable = () => {
 
     try {
       setLoading(true);
-      await fetchJobs(searchTerm);
+      await fetchJobs(searchTerm, currentPage);
     } catch (error) {
       toast.error("Error fetching jobs", {
         description: error.message,
@@ -84,7 +109,7 @@ const JobsTable = () => {
         throw new Error("Failed to delete job");
       }
       toast.success("Job deleted successfully");
-      await fetchJobs(searchTerm);
+      await fetchJobs(searchTerm, currentPage);
     } catch (error) {
       toast.error("Error deleting job", {
         description: error.message,
@@ -123,7 +148,7 @@ const JobsTable = () => {
 
   const handleEditSuccess = () => {
     handleEditClose();
-    fetchJobs(searchTerm); // Refresh the table after successful edit
+    fetchJobs(searchTerm, currentPage); // Refresh the table after successful edit
   };
 
   const handleToggleJobStatus = async (id) => {
@@ -138,7 +163,7 @@ const JobsTable = () => {
         throw new Error("Failed to toggle job status");
       }
       toast.success("Job status toggled successfully");
-      fetchJobs(searchTerm);
+      fetchJobs(searchTerm, currentPage);
     } catch (error) {
       toast.error("Error toggling job status", {
         description: error.message,
@@ -146,7 +171,7 @@ const JobsTable = () => {
     }
   };
   return (
-    <div className="min-w-11/12 mx-auto">
+    <div className="w-full max-w-7xl mx-auto px-4">
       <div className="bg-gradient-to-br from-card/90 to-card/50 backdrop-blur-sm border-2 border-primary/10 rounded-2xl p-8 shadow-2xl shadow-primary/10">
         <div className="flex justify-between items-center mb-8">
           <div className="flex items-center gap-3">
@@ -220,7 +245,7 @@ const JobsTable = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="py-12 px-6 text-center">
+                  <td colSpan="8" className="py-12 px-6 text-center">
                     <div className="flex items-center justify-center gap-2">
                       <RefreshCw className="w-5 h-5 animate-spin" />
                       <span className="text-muted-foreground/70 text-lg">
@@ -322,7 +347,7 @@ const JobsTable = () => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="7" className="py-12 px-6 text-center">
+                  <td colSpan="8" className="py-12 px-6 text-center">
                     <div className="text-muted-foreground/70 text-lg">
                       {searchTerm
                         ? "🔍 No jobs found matching your search"
@@ -334,6 +359,19 @@ const JobsTable = () => {
             </tbody>
           </table>
         </div>
+        
+        {/* Pagination - Outside table for better centering */}
+        {totalPages > 1 && (
+          <div className="flex justify-center mt-6">
+            <Pagination
+              fetchJobs={fetchJobs}
+              searchTerm={searchTerm}
+              currentPage={currentPage}
+              totalPages={totalPages}
+              paginationLoading={paginationLoading}
+            />
+          </div>
+        )}
       </div>
       {isEditOpen && selectedJob && (
         <EditRow

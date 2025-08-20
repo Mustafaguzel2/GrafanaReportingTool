@@ -148,7 +148,7 @@ const getJobs = async (req, res) => {
     const { searchTerm } = req.params;
     const {
       page = 1,
-      limit = 10,
+      limit = 5,
       status,
       deliveryMethod,
       companyName,
