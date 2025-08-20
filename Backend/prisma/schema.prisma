@@ -10,7 +10,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -29,13 +29,13 @@ enum DeliveryMethod {
 
 model Job {
   id              String        @id @default(uuid())
-  dashboardId     String
-  companyName     String
-  dateRange       String
-  cron            String
+  dashboardId     String        @db.VarChar(191)
+  companyName     String        @db.VarChar(191)
+  dateRange       String        @db.VarChar(191)
+  cron            String        @db.VarChar(191)
   deliveryMethod  DeliveryMethod
   status          JobStatus     @default(PENDING)
-  error           String?
+  error           String?       @db.Text
   lastRun         DateTime?
   nextRun         DateTime?
   isActive        Boolean       @default(true)
@@ -47,7 +47,7 @@ model Job {
   retryCount           Int           @default(0)
   consecutiveFailures  Int           @default(0)
   lastSuccessfulRun    DateTime?
-  lastError            String?
+  lastError            String?       @db.Text
   
   // Relations
   emailConfig     EmailConfig?
@@ -63,10 +63,10 @@ model Job {
 
 model EmailConfig {
   id          String   @id @default(uuid())
-  jobId       String   @unique
-  recipient   String
-  subject     String
-  body        String
+  jobId       String   @unique @db.VarChar(191)
+  recipient   String   @db.VarChar(191)
+  subject     String   @db.VarChar(191)
+  body        String   @db.Text
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   
@@ -76,12 +76,12 @@ model EmailConfig {
 
 model SftpConfig {
   id          String   @id @default(uuid())
-  jobId       String   @unique
-  host        String
+  jobId       String   @unique @db.VarChar(191)
+  host        String   @db.VarChar(191)
   port        Int
-  username    String
-  password    String
-  path        String
+  username    String   @db.VarChar(191)
+  password    String   @db.VarChar(191)
+  path        String   @db.VarChar(191)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   
@@ -91,12 +91,12 @@ model SftpConfig {
 
 model JobRun {
   id          String    @id @default(uuid())
-  jobId       String
+  jobId       String    @db.VarChar(191)
   status      JobStatus
   startedAt   DateTime  @default(now())
   completedAt DateTime?
-  error       String?
-  filePath    String?
+  error       String?   @db.Text
+  filePath    String?   @db.VarChar(191)
   fileSize    Int?
   
   // Relations
@@ -110,10 +110,10 @@ model JobRun {
 // New model for comprehensive logging
 model JobLog {
   id        String   @id @default(uuid())
-  jobId     String?
-  level     String   // INFO, WARNING, ERROR
-  message   String
-  details   String?  // JSON string for structured data
+  jobId     String?  @db.VarChar(191)
+  level     String   @db.VarChar(191) // INFO, WARNING, ERROR
+  message   String   @db.Text
+  details   String?  @db.Text // JSON string for structured data
   timestamp DateTime @default(now())
   
   // Relations

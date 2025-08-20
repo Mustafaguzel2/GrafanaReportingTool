@@ -178,15 +178,15 @@ const getJobs = async (req, res) => {
 
     if (searchTerm) {
       where.OR = [
-        { dashboardId: { contains: searchTerm, mode: "insensitive" } },
-        { companyName: { contains: searchTerm, mode: "insensitive" } },
+        { dashboardId: { contains: searchTerm } },
+        { companyName: { contains: searchTerm } },
       ];
     }
 
     if (status) where.status = status;
     if (deliveryMethod) where.deliveryMethod = deliveryMethod;
     if (companyName)
-      where.companyName = { contains: companyName, mode: "insensitive" };
+      where.companyName = { contains: companyName };
     if (isActive !== undefined) where.isActive = isActive === "true";
 
     // Validate sort fields
