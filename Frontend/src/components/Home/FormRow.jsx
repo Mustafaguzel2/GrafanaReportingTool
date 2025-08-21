@@ -25,16 +25,21 @@ const FormRow = ({
 
   const handleChange = (e) => {
     const { value } = e.target;
-    setSearchParams({
-      ...Object.fromEntries(searchParams),
-      [name]: value,
-    });
+    // Don't add sensitive fields to URL parameters
+    const sensitiveFields = ['password', 'sftp.password', 'email', 'sftp.username'];
+    if (!sensitiveFields.includes(name)) {
+      setSearchParams({
+        ...Object.fromEntries(searchParams),
+        [name]: value,
+      });
+    }
   };
 
-  // Update form field when URL changes (only for form fields, not tab)
+  // Update form field when URL changes (only for non-sensitive form fields, not tab)
   useEffect(() => {
     const urlValue = searchParams.get(name);
-    if (urlValue && !name.includes("tab")) {
+    const sensitiveFields = ['password', 'sftp.password', 'email', 'sftp.username'];
+    if (urlValue && !name.includes("tab") && !sensitiveFields.includes(name)) {
       form.setValue(name, urlValue);
     }
   }, [searchParams, name, form]);
@@ -72,6 +77,7 @@ const FormRow = ({
                   type={type === "password" ? "password" : "text"}
                   placeholder={placeholder}
                   className={inputClasses}
+                  autoComplete={type === "password" ? "current-password" : undefined}
                   onChange={(e) => {
                     field.onChange(e);
                     handleChange(e);

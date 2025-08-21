@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from "react";
-import { Form, FormDescription } from "./ui/form";
-import { Button } from "./ui/button";
+import { Form, FormDescription } from "@/components/ui/form";
+import { Button } from "@/components/ui/button";
 import { useForm } from "react-hook-form";
 import { toast, Toaster } from "sonner";
 import { useSearchParams } from "react-router-dom";
-import FormRow from "./FormRow";
-import DateRangeFormRow from "./DateRangeFormRow";
-import { describeCron } from "@/lib/cronValidation";
+import FormRow from "@/components/Home/FormRow";
+import DateRangeFormRow from "@/components/Home/DateRangeFormRow";
+import { describeCron } from "../../lib/cronValidation";
 
 const FormComponent = ({ onJobCreated }) => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -367,7 +367,15 @@ const FormComponent = ({ onJobCreated }) => {
           </div>
         </div>
       </div>
-      <Toaster position="top-right" richColors />
+      <Toaster position="top-right"
+        richColors
+        toastOptions={{
+          style: {
+            background: "hsl(var(--card))",
+            border: "1px solid hsl(var(--border))",
+            color: "hsl(var(--foreground))",
+          },
+        }} />
     </main>
   );
 };

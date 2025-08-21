@@ -27,8 +27,27 @@ enum DeliveryMethod {
   SFTP
 }
 
+enum Role {
+  ADMIN
+  CREATOR
+}
+
+model User{
+  id String @id @default(uuid())
+  username String @unique @db.VarChar(191)
+  email String @unique @db.VarChar(191)
+  password String @db.VarChar(191)
+  role Role @default(CREATOR)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  jobs Job[]
+}
+
 model Job {
   id              String        @id @default(uuid())
+  userId          String        @db.VarChar(191)
   dashboardId     String        @db.VarChar(191)
   companyName     String        @db.VarChar(191)
   dateRange       String        @db.VarChar(191)
@@ -54,11 +73,13 @@ model Job {
   sftpConfig      SftpConfig?
   jobRuns         JobRun[]
   jobLogs         JobLog[]
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   
   @@index([dashboardId])
   @@index([companyName])
   @@index([status])
   @@index([isActive])
+  @@index([userId])
 }
 
 model EmailConfig {

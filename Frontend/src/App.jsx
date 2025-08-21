@@ -1,21 +1,26 @@
-import Header from "./components/Header";
-import FormComponent from "./components/Form";
-import JobsTable from "./components/JobsTable";
+import { Routes, Route, Navigate } from "react-router-dom";
+import Home from "./pages/Home";
+import Login from "./pages/Login";
+import AdminPanel from "./pages/AdminPanel";
 
 function App() {
+ const isLoggedIn = true
   return (
-    <div
-      className="min-h-screen bg-background"
-      style={{ scrollBehavior: "smooth" }}
-    >
-      <Header />
-      <div id="schedule" className="container mx-auto px-4 py-4">
-        <FormComponent />
-      </div>
-      <div id="table" className="container mx-auto px-4 py-4">
-        <JobsTable />
-      </div>
-    </div>
+    <Routes>
+      <Route
+        path="/"
+        element={isLoggedIn ? <Home /> : <Navigate to="/login" />}
+      />
+      <Route
+        path="/login"
+        element={isLoggedIn ? <Navigate to="/" /> : <Login />}
+      />
+      <Route
+        path="/admin-panel"
+        element={isLoggedIn ? <AdminPanel /> : <Navigate to="/login" />}
+      />
+      <Route path="*" element={<Navigate to="/" />} />
+    </Routes>
   );
 }
 

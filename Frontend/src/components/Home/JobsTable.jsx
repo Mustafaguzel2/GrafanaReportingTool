@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { Input } from "./ui/input";
-import { Button } from "./ui/button";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { SearchIcon, RefreshCw, Edit, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import EditRow from "./EditRow";
@@ -9,8 +9,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
   TooltipContent,
-} from "./ui/tooltip";
-import Pagination from "./Pagination";
+} from "@/components/ui/tooltip";
+import Pagination from "@/components/Home/Pagination";
 
 const JobsTable = () => {
   const [searchTerm, setSearchTerm] = useState("");

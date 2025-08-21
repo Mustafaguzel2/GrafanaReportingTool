@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ChevronDown, Search } from "lucide-react";
-import { timeRanges } from "@/lib/timeRanges";
+import { timeRanges } from "../../lib/timeRanges";
 
 
 const TimeRangeSelector = ({ value, onChange, placeholder = "Select time range" }) => {

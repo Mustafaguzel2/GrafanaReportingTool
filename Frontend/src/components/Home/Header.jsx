@@ -1,11 +1,12 @@
 import React from "react";
-import { Button } from "./ui/button";
-import { useTheme } from "../hooks/useTheme";
-import logo from "../assets/Reporting_A1_logo.png";
+import { Button } from "@/components/ui/button";
+import { useTheme } from "../../hooks/useTheme";
+import logo from "@/assets/Reporting_A1_logo.png";
+import { useNavigate } from "react-router-dom";
 
 const Header = () => {
   const { theme, setTheme } = useTheme();
-
+  const navigate = useNavigate();
   // Smooth scroll function
   const scrollToSection = (sectionId) => {
     const element = document.getElementById(sectionId);
@@ -58,6 +59,12 @@ const Header = () => {
                 className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors duration-200 cursor-pointer"
               >
                 Jobs Table
+              </button>
+              <button
+                onClick={() => navigate("/admin-panel")}
+                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors duration-200 cursor-pointer"
+              >
+                Admin Panel 
               </button>
             </nav>
 
