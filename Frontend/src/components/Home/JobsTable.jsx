@@ -1,16 +1,14 @@
 import React, { useState } from "react";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { SearchIcon, RefreshCw, Edit, Trash2 } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import EditRow from "./EditRow";
-import {
-  Tooltip,
-  TooltipProvider,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
-import Pagination from "@/components/Home/Pagination";
+import { EditRow } from "@/components/Home/dialogs";
+import { 
+  Pagination, 
+  SearchBar, 
+  JobsTableHeader, 
+  JobsTableBody 
+} from "@/components/Home/table";
 
 const JobsTable = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -193,173 +191,28 @@ const JobsTable = () => {
               />
             </Button>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <Input
-                type="text"
-                placeholder="Search by company name, dashboard ID, or date range..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                onKeyPress={handleSearchKeyPress}
-                className="w-80 h-12 bg-background/60 border-2 border-muted/30 rounded-xl focus:border-primary/50 focus:outline-none text-sm font-medium pl-4 pr-12"
-              />
-              <SearchIcon className="absolute right-4 top-1/2 transform -translate-y-1/2 w-4 h-4 text-primary/60" />
-            </div>
-            <Button
-              className="h-10 px-8 rounded-xl bg-primary text-primary-foreground font-semibold shadow-lg shadow-primary/20 transition-all duration-200 ease-in-out hover:from-primary/90 hover:to-primary/70 hover:scale-[1.03] focus:outline-none focus:ring-2 focus:ring-primary/40 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
-              onClick={handleSearch}
-              disabled={!searchTerm.trim()}
-            >
-              Search
-            </Button>
-          </div>
+          <SearchBar
+            searchTerm={searchTerm}
+            onSearchChange={(e) => setSearchTerm(e.target.value)}
+            onSearch={handleSearch}
+            onKeyPress={handleSearchKeyPress}
+            disabled={!searchTerm.trim()}
+          />
         </div>
 
         <div className="overflow-x-auto bg-background/30 rounded-xl border border-muted/20">
           <table className="w-full table-fixed">
-            <thead>
-              <tr className="border-b-2 border-primary/20">
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-32">
-                  Dashboard ID
-                </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-24">
-                  Company
-                </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-32">
-                  Date Range
-                </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-32">
-                  Cron Schedule
-                </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-24">
-                  Delivery
-                </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-24">
-                  IsActive
-                </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-24">
-                  Status
-                </th>
-                <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-20">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan="8" className="py-12 px-6 text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <RefreshCw className="w-5 h-5 animate-spin" />
-                      <span className="text-muted-foreground/70 text-lg">
-                        Loading jobs...
-                      </span>
-                    </div>
-                  </td>
-                </tr>
-              ) : jobs.length > 0 ? (
-                jobs.map((job) => (
-                  <tr
-                    key={job.id}
-                    className="border-b border-muted/20 hover:bg-gradient-to-r hover:from-primary/5 hover:to-primary/2 transition-colors"
-                  >
-                    <td className="py-4 px-6 font-semibold text-foreground/90 truncate">
-                      {job.dashboardId}
-                    </td>
-                    <td className="py-4 px-6 text-foreground/80 truncate">
-                      {job.companyName}
-                    </td>
-                    <td className="py-4 px-6 text-foreground/80 truncate">
-                      {job.dateRange}
-                    </td>
-                    <td className="py-4 px-6">
-                      <span className="font-mono text-sm bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/20 px-3 py-1 rounded-lg inline-block">
-                        {job.cron}
-                      </span>
-                    </td>
-                    <td className="py-4 px-6">
-                      <span className="flex items-center gap-2 truncate">
-                        <span>{getDeliveryMethodIcon(job.deliveryMethod)}</span>
-                        <span className="text-sm font-medium truncate">
-                          {job.deliveryMethod}
-                        </span>
-                      </span>
-                    </td>
-                    <td className="py-4 px-6">
-                      <TooltipProvider delayDuration={0}>
-                        <Tooltip
-                          delayDuration={0}
-                          side="top"
-                          align="center"
-                          className="max-w-xs text-sm"
-                        >
-                          <TooltipTrigger>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleToggleJobStatus(job.id)}
-                              className="ml-6 h-8 w-8 p-0 hover:bg-primary/10"
-                            >
-                              <span
-                                className={`px-4 py-1 rounded-full text-xs font-medium ${getStatusColor(
-                                  job.isActive ? "activated" : "deactivated"
-                                )}`}
-                              >
-                                {job.isActive ? "Activated" : "Deactivated"}
-                              </span>
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>
-                              {job.isActive
-                                ? "Deactivate this job"
-                                : "Activate this job"}
-                            </p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    </td>
-                    <td className="py-4 px-6">
-                      <span className="font-mono text-sm bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/20 px-3 py-1 rounded-lg inline-block">
-                        {job.status}
-                      </span>
-                    </td>
-                    <td className="py-2 px-6">
-                      <div className="flex gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleEdit(job)}
-                          className="h-8 w-8 p-0 hover:bg-primary/10"
-                          title="Edit job"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(job.id)}
-                          className="h-8 w-8 p-0 hover:bg-destructive/10 text-destructive hover:text-destructive"
-                          title="Delete job"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="8" className="py-12 px-6 text-center">
-                    <div className="text-muted-foreground/70 text-lg">
-                      {searchTerm
-                        ? "🔍 No jobs found matching your search"
-                        : "📋 No scheduled jobs found"}
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
+            <JobsTableHeader />
+            <JobsTableBody
+              loading={loading}
+              jobs={jobs}
+              searchTerm={searchTerm}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+              onToggleStatus={handleToggleJobStatus}
+              getStatusColor={getStatusColor}
+              getDeliveryMethodIcon={getDeliveryMethodIcon}
+            />
           </table>
         </div>
         

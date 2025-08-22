@@ -45,14 +45,14 @@ class EmailController {
 
       // Verify connection
       await this.transporter.verify();
-      await logToDatabase('SYSTEM', 'INFO', 'Email transporter initialized successfully', {
+      await logToDatabase('SYSTEM', 'INFO', 'Email transporter initialized successfully', null, null, {
         host: config.smtp.host,
         port: config.smtp.port,
         user: config.smtp.user
       });
 
     } catch (error) {
-      await logToDatabase('SYSTEM', 'ERROR', `Failed to initialize email transporter: ${error.message}`, {
+      await logToDatabase('SYSTEM', 'ERROR', `Failed to initialize email transporter: ${error.message}`, null, null, {
         stack: error.stack
       });
       throw error;
@@ -125,7 +125,7 @@ class EmailController {
       // Send email with retry logic
       const result = await this.sendEmailWithRetry(mailOptions, jobDetails.jobId);
 
-      await logToDatabase(jobDetails.jobId, 'INFO', 'Email sent successfully', {
+      await logToDatabase(jobDetails.jobId, 'INFO', 'Email sent successfully', null, null, {
         recipient: emailConfig.recipient,
         subject: emailConfig.subject,
         filePath: filePath,
@@ -139,7 +139,7 @@ class EmailController {
       };
 
     } catch (error) {
-      await logToDatabase(jobDetails.jobId, 'ERROR', `Failed to send email: ${error.message}`, {
+      await logToDatabase(jobDetails.jobId, 'ERROR', `Failed to send email: ${error.message}`, null, null, {
         recipient: emailConfig.recipient,
         filePath: filePath,
         stack: error.stack
@@ -185,7 +185,7 @@ class EmailController {
       // Send email with retry logic
       const result = await this.sendEmailWithRetry(mailOptions, jobDetails.jobId);
 
-      await logToDatabase(jobDetails.jobId, 'INFO', 'Error notification email sent', {
+      await logToDatabase(jobDetails.jobId, 'INFO', 'Error notification email sent', null, null, {
         recipient: emailConfig.recipient,
         messageId: result.messageId
       });
@@ -197,7 +197,7 @@ class EmailController {
       };
 
     } catch (error) {
-      await logToDatabase(jobDetails.jobId, 'ERROR', `Failed to send error notification email: ${error.message}`, {
+      await logToDatabase(jobDetails.jobId, 'ERROR', `Failed to send error notification email: ${error.message}`, null, null, {
         recipient: emailConfig.recipient,
         stack: error.stack
       });
@@ -216,14 +216,14 @@ class EmailController {
 
     for (let attempt = 1; attempt <= this.maxRetries; attempt++) {
       try {
-        await logToDatabase(jobId, 'INFO', `Sending email attempt ${attempt}/${this.maxRetries}`, {
+        await logToDatabase(jobId, 'INFO', `Sending email attempt ${attempt}/${this.maxRetries}`, null, null, {
           recipient: mailOptions.to,
           subject: mailOptions.subject
         });
 
         const result = await this.transporter.sendMail(mailOptions);
         
-        await logToDatabase(jobId, 'INFO', `Email sent successfully on attempt ${attempt}`, {
+        await logToDatabase(jobId, 'INFO', `Email sent successfully on attempt ${attempt}`, null, null, {
           messageId: result.messageId
         });
 
@@ -232,7 +232,7 @@ class EmailController {
       } catch (error) {
         lastError = error;
         
-        await logToDatabase(jobId, 'WARNING', `Email attempt ${attempt} failed: ${error.message}`, {
+        await logToDatabase(jobId, 'WARNING', `Email attempt ${attempt} failed: ${error.message}`, null, null, {
           attempt,
           maxRetries: this.maxRetries,
           willRetry: attempt < this.maxRetries
@@ -315,7 +315,7 @@ class EmailController {
 
       const result = await this.transporter.sendMail(testMailOptions);
 
-      await logToDatabase('SYSTEM', 'INFO', 'Email configuration test successful', {
+      await logToDatabase('SYSTEM', 'INFO', 'Email configuration test successful', null, null, {
         testRecipient,
         messageId: result.messageId
       });
@@ -327,7 +327,7 @@ class EmailController {
       };
 
     } catch (error) {
-      await logToDatabase('SYSTEM', 'ERROR', `Email configuration test failed: ${error.message}`, {
+      await logToDatabase('SYSTEM', 'ERROR', `Email configuration test failed: ${error.message}`, null, null, {
         testRecipient,
         stack: error.stack
       });
@@ -373,7 +373,7 @@ class EmailController {
     if (this.transporter) {
       await this.transporter.close();
       this.transporter = null;
-      await logToDatabase('SYSTEM', 'INFO', 'Email transporter closed');
+      await logToDatabase('SYSTEM', 'INFO', 'Email transporter closed', null, null, null);
     }
   }
 }

@@ -25,14 +25,14 @@ const createUser = async (req, res) => {
     const user = await prisma.user.create({
       data: { username, email, password: hashedPassword, role },
     });
-    logToDatabase("USER", "INFO", "User created", userId, "CREATE", {
+    logToDatabase(null, "INFO", "User created", userId, "CREATE", {
       username: user.username,
       email: user.email,
       role: user.role,
     });
     res.status(201).json({ message: "User created successfully" });
   } catch (error) {
-    logToDatabase("USER", "ERROR", "Error creating user", userId, "CREATE", {
+    logToDatabase(null, "ERROR", "Error creating user", userId, "CREATE", {
       error: error.message,
     });
     res.status(500).json({ message: "Internal server error" });
@@ -140,7 +140,7 @@ const getUsers = async (req, res) => {
       },
     });
     
-    await logToDatabase("USER", "INFO", "Users fetched", userId, null);
+    await logToDatabase(null, "INFO", "Users fetched", userId, null);
     res
       .status(200)
       .json({ 
@@ -170,10 +170,10 @@ const deleteUser = async (req, res) => {
     await prisma.user.delete({
       where: { id: userIdToDelete },
     });
-    logToDatabase("USER", "INFO", "User deleted", userId, "DELETE");
+    logToDatabase(null, "INFO", "User deleted", userId, "DELETE");
     res.status(200).json({ message: "User deleted successfully" });
   } catch (error) {
-    logToDatabase("USER", "ERROR", "Error deleting user", userId, "DELETE", {
+    logToDatabase(null, "ERROR", "Error deleting user", userId, "DELETE", {
       error: error.message,
     });
     res.status(500).json({ message: "Internal server error" });
@@ -198,7 +198,7 @@ const updateUser = async (req, res) => {
       where: { id: userIdToUpdate },
       data: { username, email, role },
     });
-    logToDatabase("USER", "INFO", "User updated", userId, "UPDATE", {
+    logToDatabase(null, "INFO", "User updated", userId, "UPDATE", {
       userId: userIdToUpdate,
       username: username,
       email: email,
@@ -206,7 +206,7 @@ const updateUser = async (req, res) => {
     });
     res.status(200).json({ message: "User updated successfully" });
   } catch (error) {
-    logToDatabase("USER", "ERROR", "Error updating user", userId, "UPDATE", {
+    logToDatabase(null, "ERROR", "Error updating user", userId, "UPDATE", {
       error: error.message,
     });
     res.status(500).json({ message: "Internal server error" });
@@ -250,13 +250,13 @@ const changePassword = async (req, res) => {
       where: { id: userId },
       data: { password: hashedPassword },
     });
-    logToDatabase("USER", "INFO", "Password changed", userId, "UPDATE", {
+    logToDatabase(null, "INFO", "Password changed", userId, "UPDATE", {
       passwordChanged: true,
     });
     res.status(200).json({ message: "Password changed successfully" });
   } catch (error) {
     console.error("Change password error:", error);
-    logToDatabase("USER", "ERROR", "Error changing password", userId, "UPDATE", {
+    logToDatabase(null, "ERROR", "Error changing password", userId, "UPDATE", {
       error: error.message,
     });
     res.status(500).json({ message: "Internal server error" });

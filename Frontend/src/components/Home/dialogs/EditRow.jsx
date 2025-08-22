@@ -9,19 +9,16 @@ import {
 } from "@/components/ui/dialog";
 import {
   Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
 } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Input } from "@/components/ui/input";
 import { useForm } from "react-hook-form";
 import { useSearchParams } from "react-router-dom";
-import TimeRangeSelector from "@/components/Home/TimeRangeSelector";
-import FormRow from "@/components/Home/FormRow";
+import { 
+  EditBasicFields, 
+  EditEmailConfig, 
+  EditSftpConfig 
+} from "@/components/Home/dialogs";
 
 const EditRow = ({ jobId, isOpen, onClose, onSuccess }) => {
   const [loading, setLoading] = useState(false);
@@ -229,173 +226,15 @@ const EditRow = ({ jobId, isOpen, onClose, onSuccess }) => {
         </DialogHeader>
         <Form {...form}>
           <div className="space-y-6">
-            {/* Basic Job Fields */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold text-primary">
-                Basic Settings
-              </h3>
-              <FormField
-                control={form.control}
-                name="dashboardId"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col gap-2">
-                    <FormLabel>Dashboard ID *</FormLabel>
-                    <FormControl>
-                      <Input {...field} disabled />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="companyName"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col gap-2">
-                    <FormLabel>Company Name *</FormLabel>
-                    <FormControl>
-                      <Input {...field} disabled />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="dateRange"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col gap-2">
-                    <FormLabel>Date Range *</FormLabel>
-                    <FormControl>
-                      <TimeRangeSelector
-                        value={field.value}
-                        onChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="cron"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col gap-2">
-                    <FormLabel>Cron Expression *</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        placeholder="0 0 * * *"
-                        className="font-mono"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <EditBasicFields form={form} />
 
             {/* Delivery Method Specific Configuration */}
             {jobData.deliveryMethod === "EMAIL" && (
-              <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-primary">
-                  Email Configuration
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormRow
-                    form={form}
-                    name="emailConfig.recipient"
-                    label="Email Recipient *"
-                    placeholder="Enter email recipient"
-                    rules={{
-                      required: "Email recipient is required",
-                      pattern: {
-                        value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                        message: "Please enter a valid email address",
-                      },
-                    }}
-                  />
-                  <FormRow
-                    form={form}
-                    name="emailConfig.subject"
-                    label="Email Subject *"
-                    placeholder="Enter email subject"
-                    rules={{
-                      required: "Email subject is required",
-                    }}
-                  />
-                </div>
-                <FormRow
-                  form={form}
-                  name="emailConfig.body"
-                  label="Email Body *"
-                  placeholder="Enter email body content"
-                  type="textarea"
-                  rules={{
-                    required: "Email body is required",
-                  }}
-                />
-              </div>
+              <EditEmailConfig form={form} />
             )}
 
             {jobData.deliveryMethod === "SFTP" && (
-              <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-primary">
-                  SFTP Configuration
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormRow
-                    form={form}
-                    name="sftpConfig.host"
-                    label="SFTP Host *"
-                    placeholder="Enter SFTP host"
-                    rules={{
-                      required: "SFTP host is required",
-                    }}
-                  />
-                  <FormRow
-                    form={form}
-                    name="sftpConfig.port"
-                    label="SFTP Port *"
-                    placeholder="Enter SFTP port"
-                    rules={{
-                      required: "SFTP port is required",
-                      pattern: {
-                        value: /^\d+$/,
-                        message: "Port must be a number",
-                      },
-                    }}
-                  />
-                  <FormRow
-                    form={form}
-                    name="sftpConfig.username"
-                    label="SFTP Username *"
-                    placeholder="Enter SFTP username"
-                    rules={{
-                      required: "SFTP username is required",
-                    }}
-                  />
-                  <FormRow
-                    form={form}
-                    name="sftpConfig.password"
-                    label="SFTP Password *"
-                    placeholder="Enter SFTP password"
-                    type="password"
-                    rules={{
-                      required: "SFTP password is required",
-                    }}
-                  />
-                  <FormRow
-                    form={form}
-                    name="sftpConfig.path"
-                    label="SFTP Path *"
-                    placeholder="Enter SFTP path"
-                    rules={{
-                      required: "SFTP path is required",
-                    }}
-                  />
-                </div>
-              </div>
+              <EditSftpConfig form={form} />
             )}
           </div>
         </Form>

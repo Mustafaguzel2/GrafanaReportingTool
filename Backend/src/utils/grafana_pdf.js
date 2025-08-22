@@ -32,7 +32,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       throw new Error("URL and auth_string are required arguments.");
     }
 
-    await logToDatabase('SYSTEM', 'INFO', 'Starting PDF generation process', {
+    await logToDatabase('SYSTEM', 'INFO', 'Starting PDF generation process', null, null, {
       url,
       outputDir,
       width_px,
@@ -115,7 +115,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       }
     }
     
-    await logToDatabase('SYSTEM', 'INFO', 'Extracted dashboard ID from URL', { dashboardId });
+    await logToDatabase('SYSTEM', 'INFO', 'Extracted dashboard ID from URL', null, null, { dashboardId });
 
     // Try to get the actual dashboard title from the page, but fallback to dashboard ID
     const dashboardTitle = await page.evaluate(() => {
@@ -189,7 +189,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       ? dashboardTitle
       : `Dashboard ${dashboardId}`;
 
-    await logToDatabase('SYSTEM', 'INFO', 'Final dashboard title determined', { 
+    await logToDatabase('SYSTEM', 'INFO', 'Final dashboard title determined', null, null, { 
       finalDashboardTitle,
       originalTitle: dashboardTitle 
     });
@@ -542,7 +542,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     });
 
     // Log dimensions for debugging
-    await logToDatabase('SYSTEM', 'INFO', 'Calculated PDF dimensions', dimensions);
+    await logToDatabase('SYSTEM', 'INFO', 'Calculated PDF dimensions', null, null, dimensions);
 
     // Set viewport with calculated dimensions
     await page.setViewport({
@@ -575,7 +575,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         outfile = path.join(outputDir, `Dashboard_${dashboardId}_${sanitizedTimeRange}.pdf`);
       }
       
-      await logToDatabase('SYSTEM', 'INFO', 'Generated dynamic filename', { 
+      await logToDatabase('SYSTEM', 'INFO', 'Generated dynamic filename', null, null, { 
         outfile,
         dashboardTitle,
         dashboardId 
@@ -594,7 +594,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       pageRanges: '1'
     });
     
-    await logToDatabase('SYSTEM', 'INFO', 'PDF generated successfully', { 
+    await logToDatabase('SYSTEM', 'INFO', 'PDF generated successfully', null, null, { 
       outfile,
       fileSize: fs.statSync(outfile).size,
       dimensions
@@ -614,7 +614,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       dashboardId: dashboardId
     });
   } catch (error) {
-    await logToDatabase('SYSTEM', 'ERROR', 'Error during PDF generation', {
+    await logToDatabase('SYSTEM', 'ERROR', 'Error during PDF generation', null, null, {
       error: error.message,
       stack: error.stack,
       url

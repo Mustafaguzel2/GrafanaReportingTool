@@ -2,10 +2,14 @@ import React, { useState, useEffect } from "react";
 import { Form, FormDescription } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { useForm } from "react-hook-form";
-import { toast, Toaster } from "sonner";
+import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
-import FormRow from "@/components/Home/FormRow";
-import DateRangeFormRow from "@/components/Home/DateRangeFormRow";
+import { 
+  BasicJobFields, 
+  TabSelector, 
+  SftpConfig, 
+  EmailConfig 
+} from "@/components/Home/forms";
 import { describeCron } from "../../lib/cronValidation";
 
 const FormComponent = ({ onJobCreated }) => {
@@ -153,61 +157,13 @@ const FormComponent = ({ onJobCreated }) => {
                 className="space-y-6"
                 onSubmit={form.handleSubmit(onSubmit)}
               >
-                <FormRow
-                  form={form}
-                  name="dashboardId"
-                  label="Dashboard ID *"
-                  placeholder="Enter dashboard ID (e.g., 12345)"
-                  rules={{ required: "Dashboard ID is required" }}
-                />
-
-                <DateRangeFormRow
-                  form={form}
-                  name="dateRange"
-                  label="Date Range *"
-                  placeholder="Select time range"
-                  rules={{ required: "Date Range is required" }}
-                />
-
-                <FormRow
-                  form={form}
-                  name="companyName"
-                  label="Company Name *"
-                  placeholder="Enter company name"
-                  rules={{ required: "Company Name is required" }}
-                />
-
-                <FormRow
-                  form={form}
-                  name="cron"
-                  label="Cron Schedule *"
-                  placeholder="0 * * * * (every hour)"
-                  rules={{ required: "Cron Schedule is required" }}
-                  description="Enter the cron schedule for the dashboard export. For example, 0 * * * * (every hour)"
-                />
+                <BasicJobFields form={form} />
 
                 <div
                   className="w-full bg-muted/10 rounded-lg p-4 mb-2"
                   id="tab-content"
                 >
-                  <div className="flex gap-2 mb-4">
-                    <Button
-                      type="button"
-                      variant={activeTab === "sftp" ? "default" : "outline"}
-                      className="flex-1 h-10 font-medium hover:bg-primary/10"
-                      onClick={() => handleTabChange("sftp")}
-                    >
-                      SFTP
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={activeTab === "email" ? "default" : "outline"}
-                      className="flex-1 h-10 font-medium hover:bg-primary/10"
-                      onClick={() => handleTabChange("email")}
-                    >
-                      Email
-                    </Button>
-                  </div>
+                  <TabSelector activeTab={activeTab} onTabChange={handleTabChange} />
 
                   {/* Tab Content */}
                   <div className="w-full relative">
@@ -218,73 +174,7 @@ const FormComponent = ({ onJobCreated }) => {
                           : "opacity-0 transform -translate-x-4 absolute inset-0 pointer-events-none"
                       }`}
                     >
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormRow
-                          form={form}
-                          name="sftp.host"
-                          label="SFTP Host *"
-                          placeholder="Enter SFTP host"
-                          rules={{
-                            required:
-                              activeTab === "sftp"
-                                ? "SFTP Host is required"
-                                : false,
-                          }}
-                        />
-                        <FormRow
-                          form={form}
-                          name="sftp.port"
-                          label="SFTP Port *"
-                          placeholder="Enter SFTP port"
-                          rules={{
-                            required:
-                              activeTab === "sftp"
-                                ? "SFTP Port is required"
-                                : false,
-                            pattern: {
-                              value: /^\d+$/,
-                              message: "Port must be a number",
-                            },
-                          }}
-                        />
-                        <FormRow
-                          form={form}
-                          name="sftp.username"
-                          label="SFTP Username *"
-                          placeholder="Enter SFTP username"
-                          rules={{
-                            required:
-                              activeTab === "sftp"
-                                ? "SFTP Username is required"
-                                : false,
-                          }}
-                        />
-                        <FormRow
-                          form={form}
-                          name="sftp.password"
-                          label="SFTP Password *"
-                          placeholder="Enter SFTP password"
-                          type="password"
-                          rules={{
-                            required:
-                              activeTab === "sftp"
-                                ? "SFTP Password is required"
-                                : false,
-                          }}
-                        />
-                        <FormRow
-                          form={form}
-                          name="sftp.path"
-                          label="SFTP Path *"
-                          placeholder="Enter SFTP path"
-                          rules={{
-                            required:
-                              activeTab === "sftp"
-                                ? "SFTP Path is required"
-                                : false,
-                          }}
-                        />
-                      </div>
+                      <SftpConfig form={form} isActive={activeTab === "sftp"} />
                     </div>
 
                     <div
@@ -294,50 +184,7 @@ const FormComponent = ({ onJobCreated }) => {
                           : "opacity-0 transform translate-x-4 absolute inset-0 pointer-events-none"
                       }`}
                     >
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormRow
-                          form={form}
-                          type="email"
-                          name="email.recipient"
-                          label="Recipient Email *"
-                          placeholder="Enter recipient email"
-                          rules={{
-                            required:
-                              activeTab === "email"
-                                ? "Recipient Email is required"
-                                : false,
-                            pattern: {
-                              value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-                              message: "Invalid email address",
-                            },
-                          }}
-                        />
-                        <FormRow
-                          form={form}
-                          name="email.subject"
-                          label="Email Subject *"
-                          placeholder="Enter email subject"
-                          rules={{
-                            required:
-                              activeTab === "email"
-                                ? "Email Subject is required"
-                                : false,
-                          }}
-                        />
-                        <FormRow
-                          form={form}
-                          name="email.body"
-                          label="Email Body *"
-                          placeholder="Enter email body"
-                          type="textarea"
-                          rules={{
-                            required:
-                              activeTab === "email"
-                                ? "Email Body is required"
-                                : false,
-                          }}
-                        />
-                      </div>
+                      <EmailConfig form={form} isActive={activeTab === "email"} />
                     </div>
 
                     {/* Invisible placeholder to maintain consistent height */}
@@ -368,17 +215,6 @@ const FormComponent = ({ onJobCreated }) => {
           </div>
         </div>
       </div>
-      <Toaster
-        position="top-right"
-        richColors
-        toastOptions={{
-          style: {
-            background: "hsl(var(--card))",
-            border: "1px solid hsl(var(--popover))",
-            color: "hsl(var(--popover-foreground))",
-          },
-        }}
-      />
     </main>
   );
 };

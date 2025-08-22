@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { useTheme } from "../../hooks/useTheme";
+import { Button } from "@/components/ui";
 import logo from "@/assets/Reporting_A1_logo.png";
 import { useNavigate } from "react-router-dom";
-import { toast, Toaster } from "sonner";
-import ChangePassword from "./ChangePassword";
+import { toast } from "sonner";
+import { ChangePassword } from "@/components/Home/dialogs";
+import { ThemeToggle } from "@/components/shared";
 
 const Header = () => {
-  const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -166,55 +165,7 @@ const Header = () => {
             </Button>
 
             {/* Theme Toggle */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              className="relative group h-10 w-10 p-0 rounded-full hover:bg-accent transition-all duration-200"
-              aria-label={`Switch to ${
-                theme === "dark" ? "light" : "dark"
-              } mode`}
-            >
-              {/* Sun Icon */}
-              <svg
-                className={`w-5 h-5 transition-all duration-300 ${
-                  theme === "dark"
-                    ? "rotate-0 scale-100 text-yellow-500"
-                    : "rotate-90 scale-0 text-muted-foreground"
-                }`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
-                />
-              </svg>
-
-              {/* Moon Icon */}
-              <svg
-                className={`absolute w-5 h-5 transition-all duration-300 ${
-                  theme === "light"
-                    ? "rotate-0 scale-100 text-blue-500"
-                    : "rotate-90 scale-0 text-muted-foreground"
-                }`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
-                />
-              </svg>
-            </Button>
+            <ThemeToggle />
 
             {/* Mobile Menu Button */}
             <Button
@@ -241,17 +192,6 @@ const Header = () => {
           </div>
         </div>
       </div>
-      <Toaster
-        position="top-right"
-        richColors
-        toastOptions={{
-          style: {
-            background: "hsl(var(--card))",
-            border: "1px solid hsl(var(--popover))",
-            color: "hsl(var(--popover-foreground))",
-          },
-        }}
-      />
     </header>
   );
 };

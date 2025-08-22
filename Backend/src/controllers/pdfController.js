@@ -12,7 +12,7 @@ const generatePdf = async (req, res) => {
     }
 
     try {
-        await logToDatabase('SYSTEM', 'INFO', 'Processing PDF generation request', {
+        await logToDatabase('SYSTEM', 'INFO', 'Processing PDF generation request', null, null, {
             url: requestUrl,
             from,
             to,
@@ -23,7 +23,7 @@ const generatePdf = async (req, res) => {
         
         // Fix URL if Grafana is on localhost - Docker can't access host's localhost directly
         if (urlObj.hostname === 'localhost' || urlObj.hostname === '127.0.0.1') {
-            await logToDatabase('SYSTEM', 'INFO', 'Transforming localhost URL for Docker compatibility', {
+            await logToDatabase('SYSTEM', 'INFO', 'Transforming localhost URL for Docker compatibility', null, null, {
                 originalHostname: urlObj.hostname,
                 newHostname: 'host.docker.internal',
                 port: urlObj.port
@@ -39,7 +39,7 @@ const generatePdf = async (req, res) => {
         }
 
         const finalUrl = urlObj.toString();
-        await logToDatabase('SYSTEM', 'INFO', 'Final URL prepared for PDF generation', { 
+        await logToDatabase('SYSTEM', 'INFO', 'Final URL prepared for PDF generation', null, null, { 
             finalUrl,
             hasFromParam: !!from,
             hasToParam: !!to
@@ -57,7 +57,7 @@ const generatePdf = async (req, res) => {
                 const dashboardId = message.dashboardId;
                 const pdfUrl = `${req.protocol}://${req.get('host')}/output/${path.basename(pdfPath)}`;
                 
-                await logToDatabase('SYSTEM', 'INFO', 'PDF generated successfully', {
+                await logToDatabase('SYSTEM', 'INFO', 'PDF generated successfully', null, null, {
                     pdfPath,
                     pdfUrl,
                     dashboardTitle,
@@ -72,7 +72,7 @@ const generatePdf = async (req, res) => {
                     dashboardId
                 });
             } else {
-                await logToDatabase('SYSTEM', 'ERROR', `PDF generation failed: ${message.error}`, {
+                await logToDatabase('SYSTEM', 'ERROR', `PDF generation failed: ${message.error}`, null, null, {
                     originalUrl: requestUrl,
                     finalUrl
                 });
@@ -81,7 +81,7 @@ const generatePdf = async (req, res) => {
         });
 
         script.on('error', async (error) => {
-            await logToDatabase('SYSTEM', 'ERROR', 'PDF generation script error', {
+            await logToDatabase('SYSTEM', 'ERROR', 'PDF generation script error', null, null, {
                 error: error.message,
                 stack: error.stack,
                 originalUrl: requestUrl
@@ -89,7 +89,7 @@ const generatePdf = async (req, res) => {
             res.status(500).send(`Error generating PDF: ${error.message}`);
         });
     } catch (error) {
-        await logToDatabase('SYSTEM', 'ERROR', 'Error processing PDF generation request', {
+        await logToDatabase('SYSTEM', 'ERROR', 'Error processing PDF generation request', null, null, {
             error: error.message,
             stack: error.stack,
             originalUrl: requestUrl

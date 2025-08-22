@@ -11,7 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useForm } from "react-hook-form";
-import { toast, Toaster } from "sonner";
+import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 
 const LoginForm = () => {
@@ -169,18 +169,6 @@ const LoginForm = () => {
           </Form>
         </div>
       </div>
-
-      <Toaster
-        position="top-right"
-        richColors
-        toastOptions={{
-          style: {
-            background: "hsl(var(--card))",
-            border: "1px solid hsl(var(--popover))",
-            color: "hsl(var(--popover-foreground))",
-          },
-        }}
-      />
     </div>
   );
 };

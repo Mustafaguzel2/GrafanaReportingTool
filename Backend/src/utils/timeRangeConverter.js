@@ -52,7 +52,7 @@ const timeRangeMapping = {
  */
 async function convertTimeRangeLabel(timeRange) {
   if (!timeRange) {
-    await logToDatabase('SYSTEM', 'WARNING', 'No time range provided, using default fallback', {
+    await logToDatabase('SYSTEM', 'WARNING', 'No time range provided, using default fallback', null, null, {
       defaultRange: { from: "now-6h", to: "now" }
     });
     return { from: "now-6h", to: "now" }; // Default fallback
@@ -105,7 +105,7 @@ async function convertTimeRangeLabel(timeRange) {
   }
   
   // If not found, return default
-  await logToDatabase('SYSTEM', 'WARNING', `Unknown time range: ${timeRange}, using default`, {
+  await logToDatabase('SYSTEM', 'WARNING', `Unknown time range: ${timeRange}, using default`, null, null, {
     unknownRange: timeRange,
     defaultRange: { from: "now-6h", to: "now" }
   });

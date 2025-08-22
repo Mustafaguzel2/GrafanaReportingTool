@@ -1,13 +1,14 @@
 import React from 'react'
-import LoginHeader from '@/components/Login/Header'
-import LoginForm from '@/components/Login/Form'
+import { Layout } from '@/components/shared'
+import { Header as LoginHeader } from '@/components/Login/layout'
+import { Form as LoginForm } from '@/components/Login/forms'
 
 const Login = () => {
   return (
-    <div className='min-h-screen min-w-screen bg-background'>
+    <Layout className='min-w-screen'>
       <LoginHeader />
       <LoginForm />
-    </div>
+    </Layout>
   )
 }
 
