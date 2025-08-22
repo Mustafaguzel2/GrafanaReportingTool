@@ -5,6 +5,7 @@ const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
 const pdfRoutes = require("./routes/pdfRoutes");
 const { logToDatabase } = require("./utils/logger");
+const userRoutes = require("./routes/userRoutes");
 
 const app = express();
 
@@ -23,7 +24,7 @@ app.use(async (req, res, next) => {
     return next();
   }
   
-  await logToDatabase('SYSTEM', 'INFO', 'Incoming request', {
+  await logToDatabase('SYSTEM', 'INFO', 'Incoming request', null, null, {
     method: req.method,
     url: req.url,
     path: req.path,
@@ -64,7 +65,7 @@ app.use(
 // Debug middleware for static file requests
 app.use(async (req, res, next) => {
   if (req.url.includes("/public/") || req.url.includes("/output/")) {
-    await logToDatabase('SYSTEM', 'INFO', 'Static file request', {
+    await logToDatabase('SYSTEM', 'INFO', 'Static file request', null, null, {
       url: req.url,
       resolvedPath: path.resolve(__dirname, "." + req.url),
       timestamp: new Date().toISOString()
@@ -79,5 +80,6 @@ app.use("/public", express.static(path.join(__dirname, "public")));
 
 // Routes
 app.use("/", pdfRoutes);
+app.use("/user", userRoutes);
 
 module.exports = app;

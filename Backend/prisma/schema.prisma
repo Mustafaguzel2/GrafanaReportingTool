@@ -32,49 +32,55 @@ enum Role {
   CREATOR
 }
 
-model User{
-  id String @id @default(uuid())
-  username String @unique @db.VarChar(191)
-  email String @unique @db.VarChar(191)
-  password String @db.VarChar(191)
-  role Role @default(CREATOR)
+enum Action {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique @db.VarChar(191)
+  email     String   @unique @db.VarChar(191)
+  password  String   @db.VarChar(191)
+  role      Role     @default(CREATOR)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  jobs      Job[]
 
   @@index([email])
-  jobs Job[]
 }
 
 model Job {
-  id              String        @id @default(uuid())
-  userId          String        @db.VarChar(191)
-  dashboardId     String        @db.VarChar(191)
-  companyName     String        @db.VarChar(191)
-  dateRange       String        @db.VarChar(191)
-  cron            String        @db.VarChar(191)
-  deliveryMethod  DeliveryMethod
-  status          JobStatus     @default(PENDING)
-  error           String?       @db.Text
-  lastRun         DateTime?
-  nextRun         DateTime?
-  isActive        Boolean       @default(true)
-  isDeleted       Boolean       @default(false)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  
+  id             String         @id @default(uuid())
+  userId         String         @db.VarChar(191)
+  dashboardId    String         @db.VarChar(191)
+  companyName    String         @db.VarChar(191)
+  dateRange      String         @db.VarChar(191)
+  cron           String         @db.VarChar(191)
+  deliveryMethod DeliveryMethod
+  status         JobStatus      @default(PENDING)
+  error          String?        @db.Text
+  lastRun        DateTime?
+  nextRun        DateTime?
+  isActive       Boolean        @default(true)
+  isDeleted      Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
   // New fields for retry mechanism
-  retryCount           Int           @default(0)
-  consecutiveFailures  Int           @default(0)
-  lastSuccessfulRun    DateTime?
-  lastError            String?       @db.Text
-  
+  retryCount          Int       @default(0)
+  consecutiveFailures Int       @default(0)
+  lastSuccessfulRun   DateTime?
+  lastError           String?   @db.Text
+
   // Relations
-  emailConfig     EmailConfig?
-  sftpConfig      SftpConfig?
-  jobRuns         JobRun[]
-  jobLogs         JobLog[]
-  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  emailConfig EmailConfig?
+  sftpConfig  SftpConfig?
+  jobRuns     JobRun[]
+  jobLogs     JobLog[]
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([dashboardId])
   @@index([companyName])
   @@index([status])
@@ -83,31 +89,31 @@ model Job {
 }
 
 model EmailConfig {
-  id          String   @id @default(uuid())
-  jobId       String   @unique @db.VarChar(191)
-  recipient   String   @db.VarChar(191)
-  subject     String   @db.VarChar(191)
-  body        String   @db.Text
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
+  id        String   @id @default(uuid())
+  jobId     String   @unique @db.VarChar(191)
+  recipient String   @db.VarChar(191)
+  subject   String   @db.VarChar(191)
+  body      String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   // Relations
-  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
 }
 
 model SftpConfig {
-  id          String   @id @default(uuid())
-  jobId       String   @unique @db.VarChar(191)
-  host        String   @db.VarChar(191)
-  port        Int
-  username    String   @db.VarChar(191)
-  password    String   @db.VarChar(191)
-  path        String   @db.VarChar(191)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
+  id        String   @id @default(uuid())
+  jobId     String   @unique @db.VarChar(191)
+  host      String   @db.VarChar(191)
+  port      Int
+  username  String   @db.VarChar(191)
+  password  String   @db.VarChar(191)
+  path      String   @db.VarChar(191)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   // Relations
-  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
 }
 
 model JobRun {
@@ -119,10 +125,10 @@ model JobRun {
   error       String?   @db.Text
   filePath    String?   @db.VarChar(191)
   fileSize    Int?
-  
+
   // Relations
-  job         Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
   @@index([jobId])
   @@index([status])
   @@index([startedAt])
@@ -136,10 +142,13 @@ model JobLog {
   message   String   @db.Text
   details   String?  @db.Text // JSON string for structured data
   timestamp DateTime @default(now())
-  
+  action    Action   @default(CREATE)
+  createdBy String?  @db.VarChar(191)
+  updatedBy String?  @db.VarChar(191)
+
   // Relations
-  job       Job?     @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  
+  job Job? @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
   @@index([jobId])
   @@index([level])
   @@index([timestamp])
