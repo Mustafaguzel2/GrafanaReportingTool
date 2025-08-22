@@ -32,6 +32,7 @@ const JobsTable = () => {
         }/jobs/search/${searchTerm}?page=${page}&limit=${jobsPerPage}`,
         {
           method: "GET",
+          credentials: 'include',
           headers: {
             "Content-Type": "application/json",
           },
@@ -103,6 +104,7 @@ const JobsTable = () => {
         `${import.meta.env.VITE_BACKEND_URL}/jobs/${id}`,
         {
           method: "DELETE",
+          credentials: 'include',
         }
       );
       if (!response.ok) {
@@ -157,6 +159,7 @@ const JobsTable = () => {
         `${import.meta.env.VITE_BACKEND_URL}/jobs/${id}/toggle`,
         {
           method: "PUT",
+          credentials: 'include',
         }
       );
       if (!response.ok) {

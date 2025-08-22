@@ -1,126 +1,135 @@
-# Grafana PDF Exporter API Documentation
-
-## Base URL
-
-```bash
-http://localhost:3001
-```
+# API Documentation
 
 ## Authentication
 
-Currently, the API does not require authentication. All endpoints are publicly accessible.
+All endpoints require authentication via JWT token stored in cookies.
 
-## Response Format
+### Login
+**POST** `/api/users/login`
 
-All API responses follow this standard format:
+**Request Body:**
+```json
+{
+  "email": "user@example.com",
+  "password": "password123"
+}
+```
 
-### Success Response
+**Response:**
+```json
+{
+  "message": "Login successful"
+}
+```
 
+### Logout
+**POST** `/api/users/logout`
+
+**Response:**
+```json
+{
+  "message": "Logout successful"
+}
+```
+
+### Check Authentication
+**GET** `/api/users/check-auth`
+
+**Response:**
 ```json
 {
   "success": true,
-  "data": {...},
-  "message": "Operation completed successfully"
-}
-```
-
-### Error Response
-
-```json
-{
-  "success": false,
-  "error": "Error description",
-  "details": ["Detailed error messages"]
-}
-```
-
-## Endpoints
-
-### Health Check
-
-**GET** `/health`
-
-Check if the API is running.
-
-**Response:**
-
-```json
-{
-  "status": "OK",
-  "timestamp": "2024-01-15T10:30:00.000Z"
-}
-```
-
----
-
-## Job Management
-
-### Create Job
-
-**POST** `/jobs`
-
-Create a new PDF export job.
-
-**Request Body:**
-
-```json
-{
-  "dashboardId": "dashboard-123",
-  "companyName": "Company Name",
-  "dateRange": "last_7_days",
-  "cron": "0 9 * * 1",
-  "deliveryMethod": "EMAIL",
-  "emailConfig": {
-    "recipient": "user@example.com",
-    "subject": "Weekly Report",
-    "body": "Please find attached the weekly report."
+  "message": "User is authenticated",
+  "user": {
+    "id": "user-uuid",
+    "username": "username",
+    "email": "user@example.com",
+    "role": "ADMIN"
   }
 }
 ```
 
-**Response:**
+## User Management (Admin Only)
 
+### Get All Users
+**GET** `/api/users/get-users`
+
+**Response:**
 ```json
 {
-  "success": true,
-  "data": {
-    "id": "job-uuid",
-    "dashboardId": "dashboard-123",
-    "companyName": "Company Name",
-    "dateRange": "last_7_days",
-    "cron": "0 9 * * 1",
-    "deliveryMethod": "EMAIL",
-    "status": "PENDING",
-    "isActive": true,
-    "createdAt": "2024-01-15T10:30:00.000Z",
-    "emailConfig": {...},
-    "sftpConfig": null,
-    "jobRuns": []
-  },
-  "message": "Job created successfully"
+  "message": "Users fetched successfully",
+  "users": [
+    {
+      "id": "user-uuid",
+      "username": "username",
+      "email": "user@example.com",
+      "role": "ADMIN"
+    }
+  ]
 }
 ```
 
-### Get All Jobs
+### Create User
+**POST** `/api/users/create-user`
 
-**GET** `/jobs`
+**Request Body:**
+```json
+{
+  "username": "newuser",
+  "email": "newuser@example.com",
+  "password": "password123",
+  "role": "CREATOR"
+}
+```
 
-Retrieve all jobs with pagination and filtering.
+### Update User
+**PUT** `/api/users/update-user`
+
+**Request Body:**
+```json
+{
+  "userIdToUpdate": "user-uuid",
+  "username": "updateduser",
+  "email": "updated@example.com",
+  "role": "ADMIN"
+}
+```
+
+### Delete User
+**DELETE** `/api/users/delete-user/:userId`
+
+### Change Password
+**POST** `/api/users/change-password`
+
+**Request Body:**
+```json
+{
+  "oldPassword": "oldpassword",
+  "newPassword": "newpassword"
+}
+```
+
+## Job Management
+
+### User-Specific Job Endpoints
+
+#### Get My Jobs
+**GET** `/api/users/my-jobs`
+
+Get jobs created by the current user.
 
 **Query Parameters:**
-
 - `page` (number, default: 1) - Page number
 - `limit` (number, default: 10) - Items per page
 - `search` (string) - Search in dashboardId and companyName
-- `status` (string) - Filter by status (PENDING, RUNNING, COMPLETED, FAILED, CANCELLED)
-- `deliveryMethod` (string) - Filter by delivery method (EMAIL, SFTP)
+- `status` (string) - Filter by job status
+- `deliveryMethod` (string) - Filter by delivery method
 - `companyName` (string) - Filter by company name
 - `isActive` (boolean) - Filter by active status
 - `sortBy` (string, default: createdAt) - Sort field
 - `sortOrder` (string, default: desc) - Sort order (asc, desc)
 
 **Response:**
-
 ```json
 {
   "success": true,
@@ -135,6 +144,12 @@ Retrieve all jobs with pagination and filtering.
       "status": "PENDING",
       "isActive": true,
       "createdAt": "2024-01-15T10:30:00.000Z",
+      "user": {
+        "id": "user-uuid",
+        "username": "username",
+        "email": "user@example.com",
+        "role": "CREATOR"
+      },
       "emailConfig": {...},
       "sftpConfig": null,
       "_count": {
@@ -153,14 +168,12 @@ Retrieve all jobs with pagination and filtering.
 }
 ```
 
-### Get Job by ID
+#### Get My Job
+**GET** `/api/users/my-jobs/:id`
 
-**GET** `/jobs/:id`
-
-Retrieve a specific job by its ID.
+Get a specific job created by the current user.
 
 **Response:**
-
 ```json
 {
   "success": true,
@@ -174,6 +187,12 @@ Retrieve a specific job by its ID.
     "status": "PENDING",
     "isActive": true,
     "createdAt": "2024-01-15T10:30:00.000Z",
+    "user": {
+      "id": "user-uuid",
+      "username": "username",
+      "email": "user@example.com",
+      "role": "CREATOR"
+    },
     "emailConfig": {...},
     "sftpConfig": null,
     "jobRuns": [...]
@@ -181,16 +200,150 @@ Retrieve a specific job by its ID.
 }
 ```
 
-### Update Job
+### Admin Job Endpoints
 
+#### Get All Jobs (Admin Only)
+**GET** `/jobs/search/:searchTerm`
+
+Get all jobs (admin can see all jobs, users can only see their own).
+
+**Query Parameters:**
+- `page` (number, default: 1) - Page number
+- `limit` (number, default: 5) - Items per page
+- `status` (string) - Filter by job status
+- `deliveryMethod` (string) - Filter by delivery method
+- `companyName` (string) - Filter by company name
+- `isActive` (boolean) - Filter by active status
+- `sortBy` (string, default: createdAt) - Sort field
+- `sortOrder` (string, default: desc) - Sort order (asc, desc)
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "job-uuid",
+      "dashboardId": "dashboard-123",
+      "companyName": "Company Name",
+      "dateRange": "last_7_days",
+      "cron": "0 9 * * 1",
+      "deliveryMethod": "EMAIL",
+      "status": "PENDING",
+      "isActive": true,
+      "createdAt": "2024-01-15T10:30:00.000Z",
+      "user": {
+        "id": "user-uuid",
+        "username": "username",
+        "email": "user@example.com",
+        "role": "CREATOR"
+      },
+      "emailConfig": {...},
+      "sftpConfig": null,
+      "_count": {
+        "jobRuns": 5
+      }
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 5,
+    "total": 25,
+    "totalPages": 5,
+    "hasNext": true,
+    "hasPrev": false
+  }
+}
+```
+
+#### Get Job by ID
+**GET** `/jobs/:id`
+
+Retrieve a specific job by its ID (admin can access any job, users can only access their own).
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "job-uuid",
+    "dashboardId": "dashboard-123",
+    "companyName": "Company Name",
+    "dateRange": "last_7_days",
+    "cron": "0 9 * * 1",
+    "deliveryMethod": "EMAIL",
+    "status": "PENDING",
+    "isActive": true,
+    "createdAt": "2024-01-15T10:30:00.000Z",
+    "user": {
+      "id": "user-uuid",
+      "username": "username",
+      "email": "user@example.com",
+      "role": "CREATOR"
+    },
+    "emailConfig": {...},
+    "sftpConfig": null,
+    "jobRuns": [...]
+  }
+}
+```
+
+### Create Job
+**POST** `/jobs`
+
+Create a new job (automatically associated with the current user).
+
+**Request Body:**
+```json
+{
+  "dashboardId": "dashboard-123",
+  "companyName": "Company Name",
+  "dateRange": "last_7_days",
+  "cron": "0 9 * * 1",
+  "deliveryMethod": "EMAIL",
+  "emailConfig": {
+    "recipient": "user@example.com",
+    "subject": "Weekly Report",
+    "body": "Please find attached the weekly report."
+  }
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "job-uuid",
+    "dashboardId": "dashboard-123",
+    "companyName": "Company Name",
+    "dateRange": "last_7_days",
+    "cron": "0 9 * * 1",
+    "deliveryMethod": "EMAIL",
+    "status": "PENDING",
+    "isActive": true,
+    "createdAt": "2024-01-15T10:30:00.000Z",
+    "user": {
+      "id": "user-uuid",
+      "username": "username",
+      "email": "user@example.com",
+      "role": "CREATOR"
+    },
+    "emailConfig": {...},
+    "sftpConfig": null
+  },
+  "message": "Job created successfully"
+}
+```
+
+### Update Job
 **PUT** `/jobs/:id`
 
-Update an existing job.
+Update an existing job (admin can update any job, users can only update their own).
 
 **Request Body:** (Same as create job, all fields optional)
 
 **Response:**
-
 ```json
 {
   "success": true,
@@ -205,13 +358,11 @@ Update an existing job.
 ```
 
 ### Delete Job
-
 **DELETE** `/jobs/:id`
 
-Soft delete a job (sets isDeleted to true and isActive to false).
+Soft delete a job (admin can delete any job, users can only delete their own).
 
 **Response:**
-
 ```json
 {
   "success": true,
@@ -220,285 +371,73 @@ Soft delete a job (sets isDeleted to true and isActive to false).
 ```
 
 ### Toggle Job Status
+**PUT** `/jobs/:id/toggle`
 
-**PATCH** `/jobs/:id/toggle`
-
-Toggle the active status of a job.
+Toggle the active status of a job (admin can toggle any job, users can only toggle their own).
 
 **Response:**
-
 ```json
 {
   "success": true,
   "data": {
     "id": "job-uuid",
     "isActive": false
+    // ... other fields
   },
   "message": "Job deactivated successfully"
 }
 ```
 
-## Configuration Management
+## Permission Rules
 
-### Update Email Config
+### User Roles
+- **ADMIN**: Can access and manage all jobs and users
+- **CREATOR**: Can only access and manage their own jobs
 
-**PUT** `/jobs/:jobId/email-config`
+### Job Access Rules
+1. **Job Creation**: All authenticated users can create jobs (automatically associated with their user account)
+2. **Job Viewing**: 
+   - Admin users can view all jobs
+   - Creator users can only view their own jobs
+3. **Job Modification**:
+   - Admin users can modify any job
+   - Creator users can only modify their own jobs
+4. **Job Deletion**:
+   - Admin users can delete any job
+   - Creator users can only delete their own jobs
 
-Update or create email configuration for a job.
+### Company Name Requirement
+All job operations still require the `companyName` parameter as specified in the original requirements.
 
-**Request Body:**
+## Error Responses
 
+### Authentication Errors
 ```json
 {
-  "recipient": "user@example.com",
-  "subject": "Weekly Report",
-  "body": "Please find attached the weekly report."
+  "message": "Unauthorized"
 }
 ```
 
-**Response:**
-
+### Permission Errors
 ```json
 {
-  "success": true,
-  "data": {
-    "id": "email-config-uuid",
-    "jobId": "job-uuid",
-    "recipient": "user@example.com",
-    "subject": "Weekly Report",
-    "body": "Please find attached the weekly report.",
-    "createdAt": "2024-01-15T10:30:00.000Z",
-    "updatedAt": "2024-01-15T10:30:00.000Z"
-  },
-  "message": "Email config updated successfully"
+  "success": false,
+  "error": "Job not found or access denied"
 }
 ```
 
-### Update SFTP Config
-
-**PUT** `/jobs/:jobId/sftp-config`
-
-Update or create SFTP configuration for a job.
-
-**Request Body:**
-
+### Validation Errors
 ```json
 {
-  "host": "sftp.example.com",
-  "port": 22,
-  "username": "sftpuser",
-  "password": "password123",
-  "path": "/reports/"
+  "success": false,
+  "error": "Validation failed",
+  "details": ["Field is required", "Invalid format"]
 }
 ```
 
-**Response:**
+## Logging
 
-```json
-{
-  "success": true,
-  "data": {
-    "id": "sftp-config-uuid",
-    "jobId": "job-uuid",
-    "host": "sftp.example.com",
-    "port": 22,
-    "username": "sftpuser",
-    "password": "password123",
-    "path": "/reports/",
-    "createdAt": "2024-01-15T10:30:00.000Z",
-    "updatedAt": "2024-01-15T10:30:00.000Z"
-  },
-  "message": "SFTP config updated successfully"
-}
-```
-
----
-
-## Statistics
-
-### Get Dashboard Statistics
-
-**GET** `/stats`
-
-Get overall statistics for the dashboard.
-
-**Response:**
-
-```json
-{
-  "success": true,
-  "data": {
-    "totalJobs": 25,
-    "activeJobs": 20,
-    "completedJobs": 150,
-    "failedJobs": 5,
-    "pendingJobs": 3,
-    "recentJobRuns": [
-      {
-        "id": "run-uuid",
-        "status": "COMPLETED",
-        "startedAt": "2024-01-15T10:30:00.000Z",
-        "job": {
-          "dashboardId": "dashboard-123",
-          "companyName": "Company Name"
-        }
-      }
-    ]
-  }
-}
-```
-
----
-
-## PDF Generation
-
-### Generate PDF
-
-**POST** `/generate-pdf`
-
-Generate a PDF report (existing endpoint).
-
----
-
-## Data Models
-
-### Job
-
-```typescript
-interface Job {
-  id: string;
-  dashboardId: string;
-  companyName: string;
-  dateRange: string;
-  cron: string;
-  deliveryMethod: "EMAIL" | "SFTP";
-  status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
-  error?: string;
-  lastRun?: Date;
-  nextRun?: Date;
-  isActive: boolean;
-  isDeleted: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-  emailConfig?: EmailConfig;
-  sftpConfig?: SftpConfig;
-  jobRuns: JobRun[];
-}
-```
-
-### EmailConfig
-
-```typescript
-interface EmailConfig {
-  id: string;
-  jobId: string;
-  recipient: string;
-  subject: string;
-  body: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-```
-
-### SftpConfig
-
-```typescript
-interface SftpConfig {
-  id: string;
-  jobId: string;
-  host: string;
-  port: number;
-  username: string;
-  password: string;
-  path: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-```
-
-### JobRun
-
-```typescript
-interface JobRun {
-  id: string;
-  jobId: string;
-  status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
-  startedAt: Date;
-  completedAt?: Date;
-  error?: string;
-  filePath?: string;
-  fileSize?: number;
-}
-```
-
----
-
-## Error Codes
-
-- `400` - Bad Request (validation errors)
-- `404` - Not Found (resource not found)
-- `409` - Conflict (duplicate entry)
-- `500` - Internal Server Error
-
-## Validation Rules
-
-### Job Validation
-
-- `dashboardId` - Required
-- `companyName` - Required
-- `dateRange` - Required
-- `cron` - Required
-- `deliveryMethod` - Required, must be 'EMAIL' or 'SFTP'
-
-### Email Config Validation
-
-- `recipient` - Required, must be valid email format
-- `subject` - Required
-- `body` - Required
-
-### SFTP Config Validation
-
-- `host` - Required
-- `port` - Required, must be between 1-65535
-- `username` - Required
-- `password` - Required
-- `path` - Required
-
-## Example Usage
-
-### Creating a Job with Email Configuration
-
-```javascript
-const response = await fetch("http://localhost:3001/jobs", {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({
-    dashboardId: "dashboard-123",
-    companyName: "My Company",
-    dateRange: "last_7_days",
-    cron: "0 9 * * 1",
-    deliveryMethod: "EMAIL",
-    emailConfig: {
-      recipient: "reports@mycompany.com",
-      subject: "Weekly Dashboard Report",
-      body: "Please find attached the weekly dashboard report.",
-    },
-  }),
-});
-
-const result = await response.json();
-console.log(result.data.id); // Job ID
-```
-
-### Getting Jobs with Filtering
-
-```javascript
-const response = await fetch(
-  "http://localhost:3001/jobs?status=ACTIVE&deliveryMethod=EMAIL&page=1&limit=10"
-);
-const result = await response.json();
-console.log(result.data); // Array of jobs
-console.log(result.pagination); // Pagination info
-```
+All job operations are logged with user context:
+- User ID is tracked for all create, update, and delete operations
+- JobLog table includes `createdBy` and `updatedBy` fields
+- Comprehensive audit trail for all job modifications

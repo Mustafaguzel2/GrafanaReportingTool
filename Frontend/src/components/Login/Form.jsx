@@ -29,14 +29,34 @@ const LoginForm = () => {
     async (data) => {
       setIsLoading(true);
 
-      toast.success("Login successful! Welcome back!");
-      form.reset();
-      setIsLoading(false);
+      try {
+        const response = await fetch(
+          `${import.meta.env.VITE_BACKEND_URL}/users/login`,
+          {
+            method: "POST",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(data),
+          }
+        );
 
-      // Use setTimeout to ensure the toast is shown before navigation
-      setTimeout(() => {
-        navigate("/");
-      }, 1000);
+        const result = await response.json();
+
+        if (response.ok) {
+          toast.success("Login successful! Welcome back!");
+          form.reset();
+          window.location.reload();
+        } else {
+          toast.error(result.message || "Login failed");
+        }
+      } catch (error) {
+        console.error("Login error:", error);
+        toast.error("Network error. Please try again.");
+      } finally {
+        setIsLoading(false);
+      }
     },
     [navigate, form]
   );
@@ -53,7 +73,7 @@ const LoginForm = () => {
                 className="w-8 h-8 text-white"
                 fill="none"
                 stroke="currentColor"
-                viewBox="0 0 24 24"     
+                viewBox="0 0 24 24"
               >
                 <path
                   strokeLinecap="round"
@@ -156,8 +176,8 @@ const LoginForm = () => {
         toastOptions={{
           style: {
             background: "hsl(var(--card))",
-            border: "1px solid hsl(var(--border))",
-            color: "hsl(var(--foreground))",
+            border: "1px solid hsl(var(--popover))",
+            color: "hsl(var(--popover-foreground))",
           },
         }}
       />

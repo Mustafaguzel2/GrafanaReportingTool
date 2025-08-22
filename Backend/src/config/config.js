@@ -21,7 +21,7 @@ const config = {
   },
   jwt: {
     secret: process.env.JWT_SECRET,
-    expiresIn: process.env.JWT_EXPIRES_IN,
+    expiresIn: "1w",
   },
   timezone: process.env.TIMEZONE || "UTC",
 };
@@ -32,6 +32,11 @@ if (!config.grafana.user || !config.grafana.password) {
     ".env file does not seem to be found or missing required fields. Please check README.md for more information."
   );
   process.exit(1);
+}
+
+// Warn if JWT secret is not set
+if (!process.env.JWT_SECRET) {
+  console.warn("JWT_SECRET not set in environment, using default secret. This is not secure for production.");
 }
 
 module.exports = config;

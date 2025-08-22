@@ -201,7 +201,7 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
       return fullText.replace(/(CET|CEST|UTC|GMT).*$/, '').trim();
     });
 
-    await logToDatabase('SYSTEM', 'INFO', 'Captured time range text', { timeRangeText });
+    await logToDatabase('SYSTEM', 'INFO', 'Captured time range text', null, null, { timeRangeText });
 
     // Read the logo file before any evaluate calls
     const logoPath = path.join(

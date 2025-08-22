@@ -2,9 +2,53 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import AdminPanel from "./pages/AdminPanel";
+import { useEffect, useState } from "react";
 
 function App() {
- const isLoggedIn = false
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        setIsLoading(true);
+        const response = await fetch(`${import.meta.env.VITE_BACKEND_URL}/users/check-auth`, {
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          setIsLoggedIn(data.success);
+        } else {
+          setIsLoggedIn(false);
+        }
+      } catch (error) {
+        console.error('Auth check failed:', error);
+        setIsLoggedIn(false);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    checkAuth();
+    
+    // Check auth status every 5 minutes to ensure session is still valid
+    const authInterval = setInterval(checkAuth, 5 * 60 * 1000);
+    
+    return () => clearInterval(authInterval);
+  }, []);
+  // Show loading spinner while checking authentication
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
   return (
     <Routes>
       <Route
@@ -13,7 +57,13 @@ function App() {
       />
       <Route
         path="/login"
-        element={isLoggedIn ? <Navigate to="/" /> : <Login />}
+        element={
+          isLoggedIn ? (
+            <Navigate to="/" />
+          ) : (
+            <Login />
+          )
+        }
       />
       <Route
         path="/admin-panel"

@@ -98,6 +98,7 @@ const FormComponent = ({ onJobCreated }) => {
         `${import.meta.env.VITE_BACKEND_URL || "http://localhost:3001"}/jobs`,
         {
           method: "POST",
+          credentials: "include",
           headers: {
             "Content-Type": "application/json",
           },
@@ -367,15 +368,17 @@ const FormComponent = ({ onJobCreated }) => {
           </div>
         </div>
       </div>
-      <Toaster position="top-right"
+      <Toaster
+        position="top-right"
         richColors
         toastOptions={{
           style: {
             background: "hsl(var(--card))",
-            border: "1px solid hsl(var(--border))",
-            color: "hsl(var(--foreground))",
+            border: "1px solid hsl(var(--popover))",
+            color: "hsl(var(--popover-foreground))",
           },
-        }} />
+        }}
+      />
     </main>
   );
 };

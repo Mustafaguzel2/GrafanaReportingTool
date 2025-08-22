@@ -1,7 +1,7 @@
 const jwt = require("jsonwebtoken");
 const config = require("../config/config");
-const { PrismaClient } = require("@prisma/client");
-const bcrypt = require("bcrypt");
+const { PrismaClient } = require("../generated/prisma");
+const bcrypt = require("bcryptjs");
 const { logToDatabase } = require("../utils/logger");
 const { validateUser, validateUserUpdate } = require("../utils/userValidation");
 
@@ -42,40 +42,86 @@ const createUser = async (req, res) => {
 const login = async (req, res) => {
   try {
     const { email, password } = req.body;
+    
+    // Validate input
+    if (!email || !password) {
+      return res.status(400).json({ 
+        success: false,
+        message: "Email and password are required" 
+      });
+    }
+
     const user = await prisma.user.findUnique({
       where: { email },
     });
+    
     if (!user) {
-      return res.status(401).json({ message: "Invalid credentials" });
+      return res.status(401).json({ 
+        success: false,
+        message: "Invalid credentials" 
+      });
     }
+    
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
-      return res.status(401).json({ message: "Invalid credentials" });
+      return res.status(401).json({ 
+        success: false,
+        message: "Invalid credentials" 
+      });
     }
+    
     const token = jwt.sign({ userId: user.id }, config.jwt.secret, {
       expiresIn: config.jwt.expiresIn,
     });
+    
+    // Set cookie for httpOnly storage
     res.cookie("authToken", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      maxAge: config.jwt.expiresIn,
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 1 week
+      sameSite: 'lax'
     });
-    res.status(200).json({ message: "Login successful" });
+    
+    res.status(200).json({ 
+      success: true,
+      message: "Login successful",
+      token: token, // Return token for localStorage storage
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        role: user.role
+      }
+    });
   } catch (error) {
-    res.status(500).json({ message: "Internal server error" });
+    console.error("Login error:", error);
+    res.status(500).json({ 
+      success: false,
+      message: "Internal server error" 
+    });
   }
 };
 
 const logout = async (req, res) => {
   try {
+    // Clear the httpOnly cookie
     res.cookie("authToken", "", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       maxAge: 0,
     });
-    res.status(200).json({ message: "Logout successful" });
+    
+    res.status(200).json({ 
+      success: true,
+      message: "Logout successful",
+      clearLocalStorage: true // Indicate frontend should clear localStorage
+    });
   } catch (error) {
-    res.status(500).json({ message: "Internal server error" });
+    console.error("Logout error:", error);
+    res.status(500).json({ 
+      success: false,
+      message: "Internal server error" 
+    });
   }
 };
 
@@ -93,12 +139,21 @@ const getUsers = async (req, res) => {
         createdAt: "desc",
       },
     });
-    logToDatabase("USER", "INFO", "Users fetched", userId, "GET");
+    
+    await logToDatabase("USER", "INFO", "Users fetched", userId, null);
     res
       .status(200)
-      .json({ message: "Users fetched successfully", users: users });
+      .json({ 
+        success: true,
+        message: "Users fetched successfully", 
+        users: users 
+      });
   } catch (error) {
-    res.status(500).json({ message: "Internal server error" });
+    console.error("Get users error:", error);
+    res.status(500).json({ 
+      success: false,
+      message: "Internal server error" 
+    });
   }
 };
 
@@ -161,14 +216,14 @@ const updateUser = async (req, res) => {
 const changePassword = async (req, res) => {
   try {
     const userId = req.userId;
-    const { oldPassword, newPassword } = req.body;
+    const { currentPassword, newPassword, confirmNewPassword } = req.body;
     const user = await prisma.user.findUnique({
       where: { id: userId },
     });
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
-    const isPasswordValid = await bcrypt.compare(oldPassword, user.password);
+    const isPasswordValid = await bcrypt.compare(currentPassword, user.password);
     if (!isPasswordValid) {
       return res.status(401).json({ message: "Invalid credentials" });
     }
@@ -177,36 +232,69 @@ const changePassword = async (req, res) => {
         message: "New password must be at least 8 characters long",
       });
     }
+    if (newPassword !== confirmNewPassword) {
+      return res.status(400).json({
+        message: "New password and confirm new password do not match",
+      });
+    }
+    
+    // Check if new password is the same as current password
+    const isSamePassword = await bcrypt.compare(newPassword, user.password);
+    if (isSamePassword) {
+      return res.status(400).json({
+        message: "New password must be different from current password",
+      });
+    }
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     await prisma.user.update({
       where: { id: userId },
       data: { password: hashedPassword },
     });
     logToDatabase("USER", "INFO", "Password changed", userId, "UPDATE", {
-      oldPassword: oldPassword,
-      newPassword: newPassword,
+      passwordChanged: true,
     });
     res.status(200).json({ message: "Password changed successfully" });
   } catch (error) {
+    console.error("Change password error:", error);
+    logToDatabase("USER", "ERROR", "Error changing password", userId, "UPDATE", {
+      error: error.message,
+    });
     res.status(500).json({ message: "Internal server error" });
   }
 };
 
 const checkAuth = async (req, res) => {
   try {
+    // Get user details
+    const user = await prisma.user.findUnique({
+      where: { id: req.userId },
+      select: {
+        id: true,
+        username: true,
+        email: true,
+        role: true
+      }
+    });
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "User not found"
+      });
+    }
+
     res.status(200).json({
       success: true,
       message: "User is authenticated",
-      user: req.user,
+      user: user,
     });
-    return;
   } catch (error) {
+    console.error("Check auth error:", error);
     res.status(500).json({
       success: false,
       message: "Check auth failed",
-      error: error,
+      error: error.message,
     });
-    return;
   }
 };
 

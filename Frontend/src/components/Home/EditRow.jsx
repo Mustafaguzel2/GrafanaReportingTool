@@ -87,6 +87,7 @@ const EditRow = ({ jobId, isOpen, onClose, onSuccess }) => {
         `${import.meta.env.VITE_BACKEND_URL}/jobs/${jobId}`,
         {
           method: "GET",
+          credentials: 'include',
         }
       );
       if (!response.ok) {
@@ -166,6 +167,7 @@ const EditRow = ({ jobId, isOpen, onClose, onSuccess }) => {
         `${import.meta.env.VITE_BACKEND_URL}/jobs/${jobId}`,
         {
           method: "PUT",
+          credentials: 'include',
           headers: {
             "Content-Type": "application/json",
           },

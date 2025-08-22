@@ -7,22 +7,32 @@ const logToDatabase = async (
   jobId,
   level,
   message,
-  userId,
-  action,
+  userId = null,
+  action = null,
   details = null
 ) => {
   try {
+    const logData = {
+      level,
+      message,
+      details: details ? JSON.stringify(details) : null,
+      timestamp: new Date(),
+      createdBy: userId || null,
+      updatedBy: userId || null,
+    };
+
+    // Only include jobId if it's not "SYSTEM" and not null
+    if (jobId && jobId !== "SYSTEM") {
+      logData.jobId = jobId;
+    }
+
+    // Only include action if it's provided, otherwise let Prisma use the default
+    if (action) {
+      logData.action = action;
+    }
+
     await prisma.jobLog.create({
-      data: {
-        jobId: jobId === "SYSTEM" ? null : jobId,
-        level,
-        message,
-        details: details ? JSON.stringify(details) : null,
-        timestamp: new Date(),
-        action: action || null,
-        createdBy: userId ? userId : null,
-        updatedBy: userId ? userId : null,
-      },
+      data: logData,
     });
   } catch (error) {
     // Fallback to console if database logging fails
@@ -49,6 +59,8 @@ const handleError = async (
     jobId || "SYSTEM",
     "ERROR",
     `${operation} failed`,
+    null,
+    null,
     errorDetails
   );
 
