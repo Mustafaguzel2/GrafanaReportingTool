@@ -14,9 +14,10 @@ const prisma = new PrismaClient();
 // Create a new job
 const createJob = async (req, res) => {
   try {
+    const userId = req.userId; // Get user ID from auth middleware
     const jobData = req.body;
     
-    await logToDatabase('SYSTEM', 'INFO', 'Creating new job', {
+    await logToDatabase('SYSTEM', 'INFO', 'Creating new job', userId, 'CREATE', {
       dashboardId: jobData.dashboardId,
       companyName: jobData.companyName,
       deliveryMethod: jobData.deliveryMethod,
@@ -27,7 +28,7 @@ const createJob = async (req, res) => {
     // Validate job data
     const validationErrors = validateJobData(jobData);
     if (validationErrors.length > 0) {
-      await logToDatabase('SYSTEM', 'WARNING', 'Job validation failed', { errors: validationErrors });
+      await logToDatabase('SYSTEM', 'WARNING', 'Job validation failed', userId, 'CREATE', { errors: validationErrors });
       return res.status(400).json({
         success: false,
         error: "Validation failed",
@@ -47,10 +48,11 @@ const createJob = async (req, res) => {
       };
     };
 
-    // Create job with related configs
+    // Create job with user association
     const job = await prisma.job.create({
       data: {
         ...jobFields,
+        userId: userId, // Associate job with user
         emailConfig: emailConfig
           ? {
               create: emailConfig,
@@ -69,10 +71,18 @@ const createJob = async (req, res) => {
           orderBy: { startedAt: "desc" },
           take: 5,
         },
+        user: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        }
       },
     });
 
-    await logToDatabase(job.id, 'INFO', 'Job created successfully', {
+    await logToDatabase(job.id, 'INFO', 'Job created successfully', userId, 'CREATE', {
       jobId: job.id,
       dashboardId: job.dashboardId,
       companyName: job.companyName,
@@ -82,7 +92,7 @@ const createJob = async (req, res) => {
     // Schedule the job if it's active
     if (global.cronController && job.isActive) {
       await global.cronController.scheduleJob(job);
-      await logToDatabase(job.id, 'INFO', 'Job scheduled in cron controller');
+      await logToDatabase(job.id, 'INFO', 'Job scheduled in cron controller', userId, 'CREATE');
     }
 
     res.status(201).json({
@@ -98,12 +108,33 @@ const createJob = async (req, res) => {
 // Get a single job by ID
 const getJob = async (req, res) => {
   try {
+    const userId = req.userId;
     const { id } = req.params;
-    
-    await logToDatabase('SYSTEM', 'INFO', 'Fetching job by ID', { jobId: id });
 
-    const job = await prisma.job.findUnique({
-      where: { id },
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true }
+    });
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        error: "User not found"
+      });
+    }
+
+    await logToDatabase('SYSTEM', 'INFO', 'Fetching job by ID', userId, null, { jobId: id });
+
+    // Build where clause based on user role
+    let whereClause = { id, isDeleted: false };
+    
+    // If user is not admin, only allow access to their own jobs
+    if (user.role !== "ADMIN") {
+      whereClause.userId = userId;
+    }
+
+    const job = await prisma.job.findFirst({
+      where: whereClause,
       include: {
         emailConfig: true,
         sftpConfig: true,
@@ -111,18 +142,26 @@ const getJob = async (req, res) => {
           orderBy: { startedAt: "desc" },
           take: 5,
         },
+        user: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        }
       },
     });
 
     if (!job) {
-      await logToDatabase('SYSTEM', 'WARNING', 'Job not found', { jobId: id });
+      await logToDatabase('SYSTEM', 'WARNING', 'Job not found or access denied', userId, null, { jobId: id });
       return res.status(404).json({
         success: false,
-        error: "Job not found",
+        error: "Job not found or access denied",
       });
     }
 
-    await logToDatabase('SYSTEM', 'INFO', 'Job retrieved successfully', { 
+    await logToDatabase('SYSTEM', 'INFO', 'Job retrieved successfully', userId, null, { 
       jobId: id,
       companyName: job.companyName,
       status: job.status,
@@ -142,9 +181,22 @@ const getJob = async (req, res) => {
   }
 };
 
-// Get jobs with search and filtering
+// Get jobs with user-based filtering
 const getJobs = async (req, res) => {
   try {
+    const userId = req.userId;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true }
+    });
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        error: "User not found"
+      });
+    }
+
     const { searchTerm } = req.params;
     const {
       page = 1,
@@ -157,7 +209,7 @@ const getJobs = async (req, res) => {
       sortOrder = "desc",
     } = req.query;
 
-    await logToDatabase('SYSTEM', 'INFO', 'Fetching jobs with filters', {
+    await logToDatabase('SYSTEM', 'INFO', 'Fetching jobs with filters', userId, null, {
       searchTerm,
       page,
       limit,
@@ -166,28 +218,34 @@ const getJobs = async (req, res) => {
       companyName,
       isActive,
       sortBy,
-      sortOrder
+      sortOrder,
+      userRole: user.role
     });
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
 
-    // Build where clause
-    const where = {
+    // Build where clause based on user role
+    let whereClause = {
       isDeleted: false,
     };
 
+    // If user is not admin, only show their own jobs
+    if (user.role !== "ADMIN") {
+      whereClause.userId = userId;
+    }
+
     if (searchTerm) {
-      where.OR = [
+      whereClause.OR = [
         { dashboardId: { contains: searchTerm } },
         { companyName: { contains: searchTerm } },
       ];
     }
 
-    if (status) where.status = status;
-    if (deliveryMethod) where.deliveryMethod = deliveryMethod;
+    if (status) whereClause.status = status;
+    if (deliveryMethod) whereClause.deliveryMethod = deliveryMethod;
     if (companyName)
-      where.companyName = { contains: companyName };
-    if (isActive !== undefined) where.isActive = isActive === "true";
+      whereClause.companyName = { contains: companyName };
+    if (isActive !== undefined) whereClause.isActive = isActive === "true";
 
     // Validate sort fields
     const allowedSortFields = [
@@ -205,10 +263,18 @@ const getJobs = async (req, res) => {
     // Get jobs with pagination
     const [jobs, total] = await Promise.all([
       prisma.job.findMany({
-        where,
+        where: whereClause,
         include: {
           emailConfig: true,
           sftpConfig: true,
+          user: {
+            select: {
+              id: true,
+              username: true,
+              email: true,
+              role: true
+            }
+          },
           _count: {
             select: { jobRuns: true },
           },
@@ -217,16 +283,17 @@ const getJobs = async (req, res) => {
         skip,
         take: parseInt(limit),
       }),
-      prisma.job.count({ where }),
+      prisma.job.count({ where: whereClause }),
     ]);
 
     const totalPages = Math.ceil(total / parseInt(limit));
 
-    await logToDatabase('SYSTEM', 'INFO', 'Jobs retrieved successfully', {
+    await logToDatabase('SYSTEM', 'INFO', 'Jobs retrieved successfully', userId, null, {
       totalJobs: total,
       returnedJobs: jobs.length,
       page,
       totalPages,
+      userRole: user.role,
       hasFilters: !!(searchTerm || status || deliveryMethod || companyName || isActive !== undefined)
     });
 
@@ -247,35 +314,55 @@ const getJobs = async (req, res) => {
   }
 };
 
-// Update a job
+// Update a job with user permission check
 const updateJob = async (req, res) => {
   try {
+    const userId = req.userId;
     const { id } = req.params;
     const updateData = req.body;
 
-    await logToDatabase('SYSTEM', 'INFO', 'Updating job', {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true }
+    });
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        error: "User not found"
+      });
+    }
+
+    await logToDatabase('SYSTEM', 'INFO', 'Updating job', userId, 'UPDATE', {
       jobId: id,
       updateFields: Object.keys(updateData),
       updateValues: updateData
     });
 
-    // Check if job exists
-    const existingJob = await prisma.job.findUnique({
-      where: { id },
+    // Check if job exists and user has permission
+    let whereClause = { id, isDeleted: false };
+    
+    // If user is not admin, only allow access to their own jobs
+    if (user.role !== "ADMIN") {
+      whereClause.userId = userId;
+    }
+
+    const existingJob = await prisma.job.findFirst({
+      where: whereClause,
       include: { emailConfig: true, sftpConfig: true },
     });
 
     if (!existingJob) {
-      await logToDatabase('SYSTEM', 'WARNING', 'Job not found for update', { jobId: id });
+      await logToDatabase('SYSTEM', 'WARNING', 'Job not found or access denied for update', userId, 'UPDATE', { jobId: id });
       return res.status(404).json({
         success: false,
-        error: "Job not found",
+        error: "Job not found or access denied",
       });
     }
 
     // Validate job data if provided
     if (Object.keys(updateData).length > 0) {
-      await logToDatabase('SYSTEM', 'INFO', 'Validating update data', { 
+      await logToDatabase('SYSTEM', 'INFO', 'Validating update data', userId, 'UPDATE', { 
         jobId: id, 
         updateData: updateData,
         deliveryMethod: updateData.deliveryMethod,
@@ -286,7 +373,7 @@ const updateJob = async (req, res) => {
       const validationErrors = validateJobData(updateData, true); // true for update
       
       if (validationErrors.length > 0) {
-        await logToDatabase('SYSTEM', 'WARNING', 'Job update validation failed', { 
+        await logToDatabase('SYSTEM', 'WARNING', 'Job update validation failed', userId, 'UPDATE', { 
           jobId: id, 
           errors: validationErrors,
           updateData: updateData
@@ -298,7 +385,7 @@ const updateJob = async (req, res) => {
         });
       }
       
-      await logToDatabase('SYSTEM', 'INFO', 'Update data validation passed', { 
+      await logToDatabase('SYSTEM', 'INFO', 'Update data validation passed', userId, 'UPDATE', { 
         jobId: id 
       });
     }
@@ -321,7 +408,7 @@ const updateJob = async (req, res) => {
     };
 
     // Log the data being sent to Prisma
-    await logToDatabase('SYSTEM', 'INFO', 'Attempting Prisma update', {
+    await logToDatabase('SYSTEM', 'INFO', 'Attempting Prisma update', userId, 'UPDATE', {
       jobId: id,
       jobFields: jobFields,
       emailConfig: emailConfig,
@@ -363,10 +450,18 @@ const updateJob = async (req, res) => {
             orderBy: { startedAt: "desc" },
             take: 5,
           },
+          user: {
+            select: {
+              id: true,
+              username: true,
+              email: true,
+              role: true
+            }
+          }
         },
       });
     } catch (prismaError) {
-      await logToDatabase('SYSTEM', 'ERROR', 'Prisma update failed', {
+      await logToDatabase('SYSTEM', 'ERROR', 'Prisma update failed', userId, 'UPDATE', {
         jobId: id,
         error: prismaError.message,
         code: prismaError.code,
@@ -377,7 +472,7 @@ const updateJob = async (req, res) => {
       throw prismaError;
     }
 
-    await logToDatabase(id, 'INFO', 'Job updated successfully', {
+    await logToDatabase(id, 'INFO', 'Job updated successfully', userId, 'UPDATE', {
       jobId: id,
       updatedFields: Object.keys(updateData),
       previousStatus: existingJob.status,
@@ -390,7 +485,7 @@ const updateJob = async (req, res) => {
     if (global.cronController) {
       if (updateData.cron || updateData.isActive !== undefined) {
         await global.cronController.rescheduleJob(updatedJob);
-        await logToDatabase(id, 'INFO', 'Job rescheduled in cron controller');
+        await logToDatabase(id, 'INFO', 'Job rescheduled in cron controller', userId, 'UPDATE');
       }
     }
 
@@ -404,23 +499,43 @@ const updateJob = async (req, res) => {
   }
 };
 
-// Delete a job (soft delete)
+// Delete a job with user permission check
 const deleteJob = async (req, res) => {
   try {
+    const userId = req.userId;
     const { id } = req.params;
 
-    await logToDatabase('SYSTEM', 'INFO', 'Deleting job', { jobId: id });
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true }
+    });
 
-    // Check if job exists
-    const existingJob = await prisma.job.findUnique({
-      where: { id },
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        error: "User not found"
+      });
+    }
+
+    await logToDatabase('SYSTEM', 'INFO', 'Deleting job', userId, 'DELETE', { jobId: id });
+
+    // Check if job exists and user has permission
+    let whereClause = { id, isDeleted: false };
+    
+    // If user is not admin, only allow access to their own jobs
+    if (user.role !== "ADMIN") {
+      whereClause.userId = userId;
+    }
+
+    const existingJob = await prisma.job.findFirst({
+      where: whereClause,
     });
 
     if (!existingJob) {
-      await logToDatabase('SYSTEM', 'WARNING', 'Job not found for deletion', { jobId: id });
+      await logToDatabase('SYSTEM', 'WARNING', 'Job not found or access denied for deletion', userId, 'DELETE', { jobId: id });
       return res.status(404).json({
         success: false,
-        error: "Job not found",
+        error: "Job not found or access denied",
       });
     }
 
@@ -430,7 +545,7 @@ const deleteJob = async (req, res) => {
       data: { isDeleted: true, isActive: false },
     });
 
-    await logToDatabase(id, 'INFO', 'Job soft deleted successfully', {
+    await logToDatabase(id, 'INFO', 'Job soft deleted successfully', userId, 'DELETE', {
       jobId: id,
       companyName: existingJob.companyName,
       dashboardId: existingJob.dashboardId
@@ -439,7 +554,7 @@ const deleteJob = async (req, res) => {
     // Unschedule the job from cron
     if (global.cronController) {
       await global.cronController.unscheduleJob(id);
-      await logToDatabase(id, 'INFO', 'Job unscheduled from cron controller');
+      await logToDatabase(id, 'INFO', 'Job unscheduled from cron controller', userId, 'DELETE');
     }
 
     res.json({
@@ -451,22 +566,43 @@ const deleteJob = async (req, res) => {
   }
 };
 
-// Toggle job active status
+// Toggle job active status with user permission check
 const toggleJobStatus = async (req, res) => {
   try {
+    const userId = req.userId;
     const { id } = req.params;
 
-    await logToDatabase('SYSTEM', 'INFO', 'Toggling job status', { jobId: id });
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true }
+    });
 
-    const job = await prisma.job.findUnique({
-      where: { id },
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        error: "User not found"
+      });
+    }
+
+    await logToDatabase('SYSTEM', 'INFO', 'Toggling job status', userId, 'UPDATE', { jobId: id });
+
+    // Check if job exists and user has permission
+    let whereClause = { id, isDeleted: false };
+    
+    // If user is not admin, only allow access to their own jobs
+    if (user.role !== "ADMIN") {
+      whereClause.userId = userId;
+    }
+
+    const job = await prisma.job.findFirst({
+      where: whereClause,
     });
 
     if (!job) {
-      await logToDatabase('SYSTEM', 'WARNING', 'Job not found for status toggle', { jobId: id });
+      await logToDatabase('SYSTEM', 'WARNING', 'Job not found or access denied for status toggle', userId, 'UPDATE', { jobId: id });
       return res.status(404).json({
         success: false,
-        error: "Job not found",
+        error: "Job not found or access denied",
       });
     }
 
@@ -475,11 +611,19 @@ const toggleJobStatus = async (req, res) => {
       data: { isActive: !job.isActive },
       include: {
         emailConfig: true,
-        sftpConfig: true
+        sftpConfig: true,
+        user: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        }
       }
     });
 
-    await logToDatabase(id, 'INFO', `Job status toggled to ${updatedJob.isActive ? 'active' : 'inactive'}`, {
+    await logToDatabase(id, 'INFO', `Job status toggled to ${updatedJob.isActive ? 'active' : 'inactive'}`, userId, 'UPDATE', {
       jobId: id,
       previousStatus: job.isActive,
       newStatus: updatedJob.isActive,
@@ -506,13 +650,46 @@ const toggleJobStatus = async (req, res) => {
 
 // ===== CONFIG CONTROLLERS =====
 
-// Update email config
+// Update email config with user permission check
 const updateEmailConfig = async (req, res) => {
   try {
+    const userId = req.userId;
     const { jobId } = req.params;
     const configData = req.body;
 
-    await logToDatabase('SYSTEM', 'INFO', 'Updating email config', { 
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true }
+    });
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        error: "User not found"
+      });
+    }
+
+    // Check if job exists and user has permission
+    let whereClause = { id: jobId, isDeleted: false };
+    
+    // If user is not admin, only allow access to their own jobs
+    if (user.role !== "ADMIN") {
+      whereClause.userId = userId;
+    }
+
+    const job = await prisma.job.findFirst({
+      where: whereClause,
+    });
+
+    if (!job) {
+      await logToDatabase('SYSTEM', 'WARNING', 'Job not found or access denied for email config update', userId, 'UPDATE', { jobId });
+      return res.status(404).json({
+        success: false,
+        error: "Job not found or access denied",
+      });
+    }
+
+    await logToDatabase('SYSTEM', 'INFO', 'Updating email config', userId, 'UPDATE', { 
       jobId,
       recipient: configData.recipient,
       subject: configData.subject
@@ -521,7 +698,7 @@ const updateEmailConfig = async (req, res) => {
     // Validate email config
     const validationErrors = validateEmailConfig(configData.emailConfig);
     if (validationErrors.length > 0) {
-      await logToDatabase('SYSTEM', 'WARNING', 'Email config validation failed', { 
+      await logToDatabase('SYSTEM', 'WARNING', 'Email config validation failed', userId, 'UPDATE', { 
         jobId, 
         errors: validationErrors 
       });
@@ -541,7 +718,7 @@ const updateEmailConfig = async (req, res) => {
       },
     });
 
-    await logToDatabase(jobId, 'INFO', 'Email config updated successfully', {
+    await logToDatabase(jobId, 'INFO', 'Email config updated successfully', userId, 'UPDATE', {
       jobId,
       recipient: emailConfig.recipient,
       subject: emailConfig.subject
@@ -557,13 +734,46 @@ const updateEmailConfig = async (req, res) => {
   }
 };
 
-// Update SFTP config
+// Update SFTP config with user permission check
 const updateSftpConfig = async (req, res) => {
   try {
+    const userId = req.userId;
     const { jobId } = req.params;
     const configData = req.body;
 
-    await logToDatabase('SYSTEM', 'INFO', 'Updating SFTP config', { 
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true }
+    });
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        error: "User not found"
+      });
+    }
+
+    // Check if job exists and user has permission
+    let whereClause = { id: jobId, isDeleted: false };
+    
+    // If user is not admin, only allow access to their own jobs
+    if (user.role !== "ADMIN") {
+      whereClause.userId = userId;
+    }
+
+    const job = await prisma.job.findFirst({
+      where: whereClause,
+    });
+
+    if (!job) {
+      await logToDatabase('SYSTEM', 'WARNING', 'Job not found or access denied for SFTP config update', userId, 'UPDATE', { jobId });
+      return res.status(404).json({
+        success: false,
+        error: "Job not found or access denied",
+      });
+    }
+
+    await logToDatabase('SYSTEM', 'INFO', 'Updating SFTP config', userId, 'UPDATE', { 
       jobId,
       host: configData.host,
       port: configData.port,
@@ -574,7 +784,7 @@ const updateSftpConfig = async (req, res) => {
     // Validate SFTP config
     const validationErrors = validateSftpConfig(configData.sftpConfig);
     if (validationErrors.length > 0) {
-      await logToDatabase('SYSTEM', 'WARNING', 'SFTP config validation failed', { 
+      await logToDatabase('SYSTEM', 'WARNING', 'SFTP config validation failed', userId, 'UPDATE', { 
         jobId, 
         errors: validationErrors 
       });
@@ -594,7 +804,7 @@ const updateSftpConfig = async (req, res) => {
       },
     });
 
-    await logToDatabase(jobId, 'INFO', 'SFTP config updated successfully', {
+    await logToDatabase(jobId, 'INFO', 'SFTP config updated successfully', userId, 'UPDATE', {
       jobId,
       host: sftpConfig.host,
       port: sftpConfig.port,
@@ -611,6 +821,147 @@ const updateSftpConfig = async (req, res) => {
   }
 };
 
+// Get current user's jobs only
+const getMyJobs = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      status,
+      deliveryMethod,
+      companyName,
+      isActive,
+      sortBy = "createdAt",
+      sortOrder = "desc",
+    } = req.query;
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const take = parseInt(limit);
+
+    // Build where clause for user's jobs only
+    let whereClause = {
+      userId: userId,
+      isDeleted: false,
+    };
+
+    // Add filters
+    if (search) {
+      whereClause.OR = [
+        { dashboardId: { contains: search, mode: "insensitive" } },
+        { companyName: { contains: search, mode: "insensitive" } },
+      ];
+    }
+
+    if (status) whereClause.status = status;
+    if (deliveryMethod) whereClause.deliveryMethod = deliveryMethod;
+    if (companyName) whereClause.companyName = { contains: companyName, mode: "insensitive" };
+    if (isActive !== undefined) whereClause.isActive = isActive === "true";
+
+    // Get user's jobs with pagination
+    const [jobs, total] = await Promise.all([
+      prisma.job.findMany({
+        where: whereClause,
+        include: {
+          emailConfig: true,
+          sftpConfig: true,
+          jobRuns: {
+            orderBy: { startedAt: "desc" },
+            take: 5,
+          },
+          user: {
+            select: {
+              id: true,
+              username: true,
+              email: true,
+              role: true
+            }
+          },
+          _count: {
+            select: { jobRuns: true },
+          },
+        },
+        orderBy: { [sortBy]: sortOrder },
+        skip,
+        take,
+      }),
+      prisma.job.count({ where: whereClause }),
+    ]);
+
+    const totalPages = Math.ceil(total / take);
+    const hasNext = page < totalPages;
+    const hasPrev = page > 1;
+
+    await logToDatabase('SYSTEM', 'INFO', 'User jobs fetched', userId, null, {
+      totalJobs: jobs.length,
+      filters: req.query
+    });
+
+    res.json({
+      success: true,
+      data: jobs,
+      pagination: {
+        page: parseInt(page),
+        limit: take,
+        total,
+        totalPages,
+        hasNext,
+        hasPrev,
+      },
+    });
+  } catch (error) {
+    await handleError(res, error, "Get my jobs");
+  }
+};
+
+// Get a single job by ID (user's own jobs only)
+const getMyJob = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const { id } = req.params;
+
+    const job = await prisma.job.findFirst({
+      where: { 
+        id, 
+        userId: userId, // Only user's own jobs
+        isDeleted: false 
+      },
+      include: {
+        emailConfig: true,
+        sftpConfig: true,
+        jobRuns: {
+          orderBy: { startedAt: "desc" },
+        },
+        user: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        }
+      },
+    });
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        error: "Job not found",
+      });
+    }
+
+    await logToDatabase(id, 'INFO', 'User job fetched', userId, null);
+
+    res.json({
+      success: true,
+      data: job,
+    });
+  } catch (error) {
+    await handleError(res, error, "Get my job", req.params.id);
+  }
+};
+
 module.exports = {
   // Job controllers
   createJob,
@@ -619,6 +970,9 @@ module.exports = {
   updateJob,
   deleteJob,
   toggleJobStatus,
+  // User-specific job controllers
+  getMyJobs,
+  getMyJob,
   // Config controllers
   updateEmailConfig,
   updateSftpConfig,

@@ -8,7 +8,7 @@ const port = config.server.port;
 async function startServer() {
   try {
     // Initialize cron scheduler
-    await logToDatabase('SYSTEM', 'INFO', 'Starting server with cron scheduler...');
+    await logToDatabase('SYSTEM', 'INFO', 'Starting server with cron scheduler...', null, null);
     const cronController = new CronController();
     await cronController.initializeScheduler();
     
@@ -17,13 +17,13 @@ async function startServer() {
     
     // Start the server
     const server = app.listen(port, async () => {
-      await logToDatabase('SYSTEM', 'INFO', `Server is running on port ${port}`);
-      await logToDatabase('SYSTEM', 'INFO', `Cron scheduler is active with ${cronController.activeJobs.size} jobs`);
+      await logToDatabase('SYSTEM', 'INFO', `Server is running on port ${port}`, null, null);
+      await logToDatabase('SYSTEM', 'INFO', `Cron scheduler is active with ${cronController.activeJobs.size} jobs`, null, null);
     });
 
     // Graceful shutdown
     process.on('SIGTERM', async () => {
-      await logToDatabase('SYSTEM', 'INFO', 'Received SIGTERM, shutting down gracefully...');
+      await logToDatabase('SYSTEM', 'INFO', 'Received SIGTERM, shutting down gracefully...', null, null);
       server.close(async () => {
         await cronController.shutdown();
         process.exit(0);
@@ -31,7 +31,7 @@ async function startServer() {
     });
 
     process.on('SIGINT', async () => {
-      await logToDatabase('SYSTEM', 'INFO', 'Received SIGINT, shutting down gracefully...');
+      await logToDatabase('SYSTEM', 'INFO', 'Received SIGINT, shutting down gracefully...', null, null);
       server.close(async () => {
         await cronController.shutdown();
         process.exit(0);
@@ -39,7 +39,7 @@ async function startServer() {
     });
 
   } catch (error) {
-    await logToDatabase('SYSTEM', 'ERROR', `Failed to start server: ${error.message}`, {
+    await logToDatabase('SYSTEM', 'ERROR', `Failed to start server: ${error.message}`, null, null, {
       stack: error.stack
     });
     process.exit(1);

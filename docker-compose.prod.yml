@@ -29,6 +29,7 @@ services:
       - NAVIGATION_TIMEOUT=${NAVIGATION_TIMEOUT}
       - DEBUG_MODE=${DEBUG_MODE}
       - PDF_WIDTH_PX=${PDF_WIDTH_PX}
+      - JWT_SECRET=${JWT_SECRET}
     volumes:
       - ./Backend/output:/usr/src/app/output
     networks:

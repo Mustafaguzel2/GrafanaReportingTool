@@ -8,7 +8,7 @@ import {
   FormDescription,
 } from "@/components/ui/form";
 import { useSearchParams } from "react-router-dom";
-import TimeRangeSelector from "./TimeRangeSelector";
+import TimeRangeSelector from "../ui/TimeRangeSelector";
 
 const DateRangeFormRow = ({
   form,

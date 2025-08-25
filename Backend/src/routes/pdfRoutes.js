@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const pdfController = require("../controllers/pdfController");
 const dbController = require("../controllers/dbController");
+const checkAuthMiddleware = require("../middlewares/checkAuth");
 
 // Health check endpoint
 router.get("/health", (req, res) => {
@@ -13,9 +14,9 @@ router.get("/cron/health", (req, res) => {
   if (global.cronController) {
     res.json(global.cronController.getHealth());
   } else {
-    res.status(503).json({ 
-      status: "ERROR", 
-      message: "Cron scheduler not initialized" 
+    res.status(503).json({
+      status: "ERROR",
+      message: "Cron scheduler not initialized",
     });
   }
 });
@@ -28,27 +29,43 @@ router.get("/cron/status", (req, res) => {
       activeJobs: health.activeJobs,
       runningJobs: health.runningJobs,
       maxConcurrentJobs: health.maxConcurrentJobs,
-      uptime: Math.floor(health.uptime / 60) + " minutes"
+      uptime: Math.floor(health.uptime / 60) + " minutes",
     });
   } else {
-    res.status(503).json({ 
-      status: "ERROR", 
-      message: "Cron scheduler not initialized" 
+    res.status(503).json({
+      status: "ERROR",
+      message: "Cron scheduler not initialized",
     });
   }
 });
 
 // ===== JOB ROUTES =====
-router.post("/jobs", dbController.createJob);
-router.get("/jobs/search/:searchTerm", dbController.getJobs);
-router.get("/jobs/:id", dbController.getJob);
-router.put("/jobs/:id", dbController.updateJob);
-router.delete("/jobs/:id", dbController.deleteJob);
-router.put("/jobs/:id/toggle", dbController.toggleJobStatus);
+router.post("/jobs", checkAuthMiddleware, dbController.createJob);
+router.get(
+  "/jobs/search/:searchTerm",
+  checkAuthMiddleware,
+  dbController.getJobs
+);
+router.get("/jobs/:id", checkAuthMiddleware, dbController.getJob);
+router.put("/jobs/:id", checkAuthMiddleware, dbController.updateJob);
+router.delete("/jobs/:id", checkAuthMiddleware, dbController.deleteJob);
+router.put(
+  "/jobs/:id/toggle",
+  checkAuthMiddleware,
+  dbController.toggleJobStatus
+);
 
 // ===== CONFIG ROUTES =====
-router.put("/jobs/:jobId/email-config", dbController.updateEmailConfig);
-router.put("/jobs/:jobId/sftp-config", dbController.updateSftpConfig);
+router.put(
+  "/jobs/:jobId/email-config",
+  checkAuthMiddleware,
+  dbController.updateEmailConfig
+);
+router.put(
+  "/jobs/:jobId/sftp-config",
+  checkAuthMiddleware,
+  dbController.updateSftpConfig
+);
 
 // PDF generation endpoint
 router.post("/generate-pdf", pdfController.generatePdf);

@@ -10,7 +10,7 @@ class SftpController {
 
   async uploadFile(sftpConfig, localFilePath, jobId) {
     try {
-      await logToDatabase(jobId, 'INFO', 'Starting SFTP upload', {
+      await logToDatabase(jobId, 'INFO', 'Starting SFTP upload', null, null, {
         host: sftpConfig.host,
         port: sftpConfig.port,
         username: sftpConfig.username,
@@ -27,7 +27,7 @@ class SftpController {
       const fileStats = fs.statSync(localFilePath);
       const fileSize = fileStats.size;
 
-      await logToDatabase(jobId, 'INFO', 'File validation passed', {
+      await logToDatabase(jobId, 'INFO', 'File validation passed', null, null, {
         fileSize,
         fileExists: true
       });
@@ -44,7 +44,7 @@ class SftpController {
         retry_minTimeout: 2000
       });
 
-      await logToDatabase(jobId, 'INFO', 'SFTP connection established', {
+      await logToDatabase(jobId, 'INFO', 'SFTP connection established', null, null, {
         host: sftpConfig.host,
         port: sftpConfig.port
       });
@@ -56,7 +56,7 @@ class SftpController {
       const fileName = this.generateRemoteFileName(localFilePath, jobId);
       const remoteFilePath = path.posix.join(sftpConfig.path, fileName);
 
-      await logToDatabase(jobId, 'INFO', 'Uploading file to SFTP', {
+      await logToDatabase(jobId, 'INFO', 'Uploading file to SFTP', null, null, {
         localFilePath,
         remoteFilePath,
         fileSize
@@ -72,7 +72,7 @@ class SftpController {
         throw new Error(`File size mismatch: local=${fileSize}, remote=${remoteFileStats.size}`);
       }
 
-      await logToDatabase(jobId, 'INFO', 'SFTP upload completed successfully', {
+      await logToDatabase(jobId, 'INFO', 'SFTP upload completed successfully', null, null, {
         remoteFilePath,
         fileSize: remoteFileStats.size,
         uploadTime: new Date().toISOString()
@@ -86,7 +86,7 @@ class SftpController {
       };
 
     } catch (error) {
-      await logToDatabase(jobId, 'ERROR', `SFTP upload failed: ${error.message}`, {
+      await logToDatabase(jobId, 'ERROR', `SFTP upload failed: ${error.message}`, null, null, {
         host: sftpConfig.host,
         port: sftpConfig.port,
         username: sftpConfig.username,
@@ -101,9 +101,9 @@ class SftpController {
       if (this.sftp && this.sftp.end) {
         try {
           await this.sftp.end();
-          await logToDatabase(jobId, 'INFO', 'SFTP connection closed');
+          await logToDatabase(jobId, 'INFO', 'SFTP connection closed', null, null, null);
         } catch (closeError) {
-          await logToDatabase(jobId, 'WARNING', `Failed to close SFTP connection: ${closeError.message}`);
+                      await logToDatabase(jobId, 'WARNING', `Failed to close SFTP connection: ${closeError.message}`, null, null, null);
         }
       }
     }
@@ -115,14 +115,14 @@ class SftpController {
       const exists = await this.sftp.exists(remotePath);
       
       if (!exists) {
-        await logToDatabase(jobId, 'INFO', 'Creating remote directory', { remotePath });
+        await logToDatabase(jobId, 'INFO', 'Creating remote directory', null, null, { remotePath });
         await this.sftp.mkdir(remotePath, true); // true for recursive
-        await logToDatabase(jobId, 'INFO', 'Remote directory created successfully', { remotePath });
+                  await logToDatabase(jobId, 'INFO', 'Remote directory created successfully', null, null, { remotePath });
       } else {
-        await logToDatabase(jobId, 'INFO', 'Remote directory already exists', { remotePath });
+        await logToDatabase(jobId, 'INFO', 'Remote directory already exists', null, null, { remotePath });
       }
     } catch (error) {
-      await logToDatabase(jobId, 'ERROR', `Failed to ensure remote directory: ${error.message}`, {
+      await logToDatabase(jobId, 'ERROR', `Failed to ensure remote directory: ${error.message}`, null, null, {
         remotePath,
         errorStack: error.stack
       });
@@ -138,7 +138,7 @@ class SftpController {
     
     const remoteFileName = `${nameWithoutExt}_${timestamp}${extension}`;
     
-    logToDatabase(jobId, 'INFO', 'Generated remote filename', {
+    logToDatabase(jobId, 'INFO', 'Generated remote filename', null, null, {
       originalName,
       remoteFileName
     });
