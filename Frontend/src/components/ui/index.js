@@ -3,6 +3,7 @@ export { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 export { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from './form'
 export { Input } from './input'
 export { Label } from './label'
+export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select'
 export { Textarea } from './textarea'
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip'
 export { Toaster } from './toaster'

@@ -15,21 +15,32 @@ const createUser = async (req, res) => {
     if (!isValidUser) {
       return res.status(400).json({ message: "Invalid user data" });
     }
-    const isUserExists = await prisma.user.findUnique({
-      where: { email },
+
+    // Check if user exists (including deleted users)
+    const isUserExists = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { email, isDeleted: false },
+          { username, isDeleted: false },
+        ],
+      },
     });
+
     if (isUserExists) {
       return res.status(400).json({ message: "User already exists" });
     }
+
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
       data: { username, email, password: hashedPassword, role },
     });
+
     logToDatabase(null, "INFO", "User created", userId, "CREATE", {
       username: user.username,
       email: user.email,
       role: user.role,
     });
+
     res.status(201).json({ message: "User created successfully" });
   } catch (error) {
     logToDatabase(null, "ERROR", "Error creating user", userId, "CREATE", {
@@ -42,62 +53,63 @@ const createUser = async (req, res) => {
 const login = async (req, res) => {
   try {
     const { email, password } = req.body;
-    
     // Validate input
     if (!email || !password) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         success: false,
-        message: "Email and password are required" 
+        message: "Email and password are required",
+      });
+    }
+    // Find user and exclude deleted users
+    const user = await prisma.user.findFirst({
+      where: {
+        email,
+        isDeleted: false,
+      },
+    });
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid credentials",
       });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
-    
-    if (!user) {
-      return res.status(401).json({ 
-        success: false,
-        message: "Invalid credentials" 
-      });
-    }
-    
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
-      return res.status(401).json({ 
+      return res.status(401).json({
         success: false,
-        message: "Invalid credentials" 
+        message: "Invalid credentials",
       });
     }
-    
+
     const token = jwt.sign({ userId: user.id }, config.jwt.secret, {
       expiresIn: config.jwt.expiresIn,
     });
-    
+
     // Set cookie for httpOnly storage
     res.cookie("authToken", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       maxAge: 7 * 24 * 60 * 60 * 1000, // 1 week
-      sameSite: 'lax'
+      sameSite: "lax",
     });
-    
-    res.status(200).json({ 
+
+    res.status(200).json({
       success: true,
       message: "Login successful",
-      token: token, // Return token for localStorage storage
       user: {
         id: user.id,
         username: user.username,
         email: user.email,
-        role: user.role
-      }
+        role: user.role,
+      },
     });
   } catch (error) {
     console.error("Login error:", error);
-    res.status(500).json({ 
+    res.status(500).json({
       success: false,
-      message: "Internal server error" 
+      message: "Internal server error",
     });
   }
 };
@@ -110,17 +122,17 @@ const logout = async (req, res) => {
       secure: process.env.NODE_ENV === "production",
       maxAge: 0,
     });
-    
-    res.status(200).json({ 
+
+    res.status(200).json({
       success: true,
       message: "Logout successful",
-      clearLocalStorage: true // Indicate frontend should clear localStorage
+      clearLocalStorage: true, // Indicate frontend should clear localStorage
     });
   } catch (error) {
     console.error("Logout error:", error);
-    res.status(500).json({ 
+    res.status(500).json({
       success: false,
-      message: "Internal server error" 
+      message: "Internal server error",
     });
   }
 };
@@ -128,52 +140,103 @@ const logout = async (req, res) => {
 const getUsers = async (req, res) => {
   try {
     const userId = req.userId;
-    const users = await prisma.user.findMany({
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        role: true,
-      },
-      orderBy: {
-        createdAt: "desc",
+    const { page = 1, limit = 10, search = "" } = req.query;
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const take = parseInt(limit);
+
+    // Build where clause for email search only and exclude deleted users
+    let whereClause = {
+      isDeleted: false,
+    };
+    if (search) {
+      whereClause.email = { contains: search };
+    }
+
+    // Get users with pagination
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where: whereClause,
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          role: true,
+          createdAt: true,
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+        skip,
+        take,
+      }),
+      prisma.user.count({ where: whereClause }),
+    ]);
+
+    const totalPages = Math.ceil(total / take);
+
+    await logToDatabase(null, "INFO", "Users fetched", userId, null, {
+      totalUsers: total,
+      returnedUsers: users.length,
+      page: parseInt(page),
+      totalPages,
+      search: search || null,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Users fetched successfully",
+      users: users,
+      pagination: {
+        page: parseInt(page),
+        limit: take,
+        total,
+        totalPages,
+        hasNext: parseInt(page) < totalPages,
+        hasPrev: parseInt(page) > 1,
       },
     });
-    
-    await logToDatabase(null, "INFO", "Users fetched", userId, null);
-    res
-      .status(200)
-      .json({ 
-        success: true,
-        message: "Users fetched successfully", 
-        users: users 
-      });
   } catch (error) {
     console.error("Get users error:", error);
-    res.status(500).json({ 
+    res.status(500).json({
       success: false,
-      message: "Internal server error" 
+      message: "Internal server error",
     });
   }
 };
 
 const deleteUser = async (req, res) => {
   try {
-    const userId = req.userId;
-    const { userIdToDelete } = req.params;
+    const deleteById = req.userId;
+    const { userId: userIdToDelete } = req.params;
+
     const user = await prisma.user.findUnique({
       where: { id: userIdToDelete },
     });
+
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
-    await prisma.user.delete({
+
+    if (user.isDeleted) {
+      return res.status(400).json({ message: "User is already deleted" });
+    }
+
+    // Soft delete - mark user as deleted instead of actually deleting
+    await prisma.user.update({
       where: { id: userIdToDelete },
+      data: { isDeleted: true },
     });
-    logToDatabase(null, "INFO", "User deleted", userId, "DELETE");
+
+    logToDatabase(null, "INFO", "User soft deleted", deleteById, "DELETE", {
+      userId: userIdToDelete,
+      username: user.username,
+      email: user.email,
+    });
+
     res.status(200).json({ message: "User deleted successfully" });
   } catch (error) {
-    logToDatabase(null, "ERROR", "Error deleting user", userId, "DELETE", {
+    logToDatabase(null, "ERROR", "Error deleting user", deleteById, "DELETE", {
       error: error.message,
     });
     res.status(500).json({ message: "Internal server error" });
@@ -223,7 +286,10 @@ const changePassword = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
-    const isPasswordValid = await bcrypt.compare(currentPassword, user.password);
+    const isPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.password
+    );
     if (!isPasswordValid) {
       return res.status(401).json({ message: "Invalid credentials" });
     }
@@ -237,7 +303,7 @@ const changePassword = async (req, res) => {
         message: "New password and confirm new password do not match",
       });
     }
-    
+
     // Check if new password is the same as current password
     const isSamePassword = await bcrypt.compare(newPassword, user.password);
     if (isSamePassword) {
@@ -272,14 +338,14 @@ const checkAuth = async (req, res) => {
         id: true,
         username: true,
         email: true,
-        role: true
-      }
+        role: true,
+      },
     });
 
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: "User not found"
+        message: "User not found",
       });
     }
 
