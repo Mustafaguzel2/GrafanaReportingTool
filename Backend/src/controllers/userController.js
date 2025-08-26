@@ -257,6 +257,18 @@ const updateUser = async (req, res) => {
     if (!isUserExists) {
       return res.status(404).json({ message: "User not found" });
     }
+    const isEmailExists = await prisma.user.findFirst({
+      where: { email, id: { not: userIdToUpdate } },
+    });
+    if (isEmailExists) {
+      return res.status(400).json({ message: "Email already in use" });
+    }
+    const isUsernameExists = await prisma.user.findFirst({
+      where: { username, id: { not: userIdToUpdate } },
+    });
+    if (isUsernameExists) {
+      return res.status(400).json({ message: "Username already in use" });
+    }
     await prisma.user.update({
       where: { id: userIdToUpdate },
       data: { username, email, role },
