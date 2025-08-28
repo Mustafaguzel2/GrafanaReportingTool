@@ -8,13 +8,14 @@ import {
   TooltipContent,
 } from "@/components/ui/tooltip";
 
-const JobsTableRow = ({ 
-  job, 
-  onEdit, 
-  onDelete, 
-  onToggleStatus, 
-  getStatusColor, 
-  getDeliveryMethodIcon 
+const JobsTableRow = ({
+  job,
+  onEdit,
+  onDelete,
+  onToggleStatus,
+  getStatusColor,
+  getDeliveryMethodIcon,
+  getReportModeIcon,
 }) => {
   return (
     <tr
@@ -27,9 +28,7 @@ const JobsTableRow = ({
       <td className="py-4 px-6 text-foreground/80 truncate">
         {job.companyName}
       </td>
-      <td className="py-4 px-6 text-foreground/80 truncate">
-        {job.dateRange}
-      </td>
+      <td className="py-4 px-6 text-foreground/80 truncate">{job.dateRange}</td>
       <td className="py-4 px-6">
         <span className="font-mono text-sm bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/20 px-3 py-1 rounded-lg inline-block">
           {job.cron}
@@ -41,6 +40,12 @@ const JobsTableRow = ({
           <span className="text-sm font-medium truncate">
             {job.deliveryMethod}
           </span>
+        </span>
+      </td>
+      <td className="py-4 px-6">
+        <span className="flex items-center gap-2 truncate">
+          <span>{getReportModeIcon(job.reportMode)}</span>
+          <span className="text-sm font-medium truncate">{job.reportMode}</span>
         </span>
       </td>
       <td className="py-4 px-6">
@@ -69,9 +74,7 @@ const JobsTableRow = ({
             </TooltipTrigger>
             <TooltipContent>
               <p>
-                {job.isActive
-                  ? "Deactivate this job"
-                  : "Activate this job"}
+                {job.isActive ? "Deactivate this job" : "Activate this job"}
               </p>
             </TooltipContent>
           </Tooltip>

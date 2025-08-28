@@ -2,7 +2,26 @@
 
 This file contains the default user credentials for the Grafana Schedule Tool.
 
-## Admin User
+## Creating Admin User
+
+### Using the Admin Creation Script
+Run the following command to create the default admin user:
+
+```bash
+# Navigate to the Backend directory
+cd Backend
+
+# Create admin user with default credentials
+npm run create-admin
+
+# Or run the script directly
+node src/scripts/create-admin.js
+
+# Or create custom admin user
+node src/scripts/create-admin.js [username] [email] [password]
+```
+
+## Default Admin User
 - **Email:** admin@grafanaschedule.com
 - **Username:** admin
 - **Password:** Admin123!

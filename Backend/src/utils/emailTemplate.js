@@ -21,9 +21,17 @@ class EmailTemplate {
       completionTime,
       fileSize,
       fileName,
+      reportMode,
+      rows,
+      columns,
     } = jobDetails;
 
     const htmlBody = emailConfig.body || this.getDefaultBody();
+
+    // Determine file type for template variables
+    const isCSV = reportMode === 'CSV';
+    const defaultFileName = isCSV ? "report.csv" : "report.pdf";
+    const reportType = isCSV ? "CSV Report" : "PDF Report";
 
     // Replace template variables
     const processedBody = this.replaceTemplateVariables(htmlBody, {
@@ -32,7 +40,12 @@ class EmailTemplate {
       dateRange,
       completionTime: completionTime || new Date().toLocaleString(),
       fileSize: this.formatFileSize(fileSize),
-      fileName: fileName || "report.pdf",
+      fileName: fileName || defaultFileName,
+      reportMode: reportMode || 'PDF',
+      reportType: reportType,
+      rows: rows || 'N/A',
+      columns: columns || 'N/A',
+      dataInfo: isCSV && rows && columns ? `(${rows} rows, ${columns} columns)` : '',
     });
 
     return this.wrapInEmailTemplate(processedBody, emailConfig.subject, logoBase64);
@@ -45,15 +58,17 @@ class EmailTemplate {
   static getDefaultBody() {
     return `
       <p>Hello,</p>
-      <p>Your scheduled report for <strong>{{companyName}}</strong> has been generated successfully.</p>
+      <p>Your scheduled {{reportType}} for <strong>{{companyName}}</strong> has been generated successfully.</p>
       <p><strong>Report Details:</strong></p>
       <ul>
         <li><strong>Dashboard ID:</strong> {{dashboardId}}</li>
         <li><strong>Date Range:</strong> {{dateRange}}</li>
+        <li><strong>Report Type:</strong> {{reportMode}}</li>
         <li><strong>Generated:</strong> {{completionTime}}</li>
         <li><strong>File Size:</strong> {{fileSize}}</li>
+        <li><strong>Data Summary:</strong> {{dataInfo}}</li>
       </ul>
-      <p>The PDF report is attached to this email.</p>
+      <p>The {{reportMode}} report is attached to this email.</p>
     `;
   }
 

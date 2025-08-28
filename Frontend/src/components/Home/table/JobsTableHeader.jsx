@@ -20,6 +20,9 @@ const JobsTableHeader = () => {
           Delivery
         </th>
         <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-24">
+          Report Mode
+        </th>
+        <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-24">
           IsActive
         </th>
         <th className="text-left py-4 px-6 font-semibold text-primary/90 text-lg w-24">

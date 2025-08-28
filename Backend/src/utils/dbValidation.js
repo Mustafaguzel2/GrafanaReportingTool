@@ -10,6 +10,9 @@ const validateJobData = (data, isUpdate = false) => {
     if (!data.dateRange) errors.push("dateRange is required");
     if (!data.cron) errors.push("cron is required");
     if (!data.deliveryMethod) errors.push("deliveryMethod is required");
+    if (!data.reportMode) errors.push("reportMode is required");
+    if (data.reportMode === "CSV" && !data.panelId)
+      errors.push("panelId is required");
     if (data.deliveryMethod === "EMAIL" && !data.emailConfig)
       errors.push("emailConfig is required");
     if (data.deliveryMethod === "SFTP" && !data.sftpConfig)
@@ -26,11 +29,13 @@ const validateJobData = (data, isUpdate = false) => {
       errors.push("cron cannot be empty");
     if (data.deliveryMethod !== undefined && !data.deliveryMethod)
       errors.push("deliveryMethod cannot be empty");
-    
+
     // Fix: Check for uppercase values and validate configs properly
     if (data.deliveryMethod === "EMAIL" && data.emailConfig) {
       // Only validate if emailConfig has meaningful data
-      const hasEmailData = Object.values(data.emailConfig).some(val => val && val.trim() !== '');
+      const hasEmailData = Object.values(data.emailConfig).some(
+        (val) => val && val.trim() !== ""
+      );
       if (hasEmailData) {
         const emailErrors = validateEmailConfig(data.emailConfig);
         errors.push(...emailErrors);
@@ -38,7 +43,9 @@ const validateJobData = (data, isUpdate = false) => {
     }
     if (data.deliveryMethod === "SFTP" && data.sftpConfig) {
       // Only validate if sftpConfig has meaningful data
-      const hasSftpData = Object.values(data.sftpConfig).some(val => val && val.toString().trim() !== '');
+      const hasSftpData = Object.values(data.sftpConfig).some(
+        (val) => val && val.toString().trim() !== ""
+      );
       if (hasSftpData) {
         const sftpErrors = validateSftpConfig(data.sftpConfig);
         errors.push(...sftpErrors);
@@ -51,6 +58,13 @@ const validateJobData = (data, isUpdate = false) => {
     const normalizedDeliveryMethod = data.deliveryMethod.toUpperCase();
     if (!["EMAIL", "SFTP"].includes(normalizedDeliveryMethod)) {
       errors.push("deliveryMethod must be either EMAIL or SFTP");
+    }
+  }
+
+  if (data.reportMode) {
+    const normalizedReportMode = data.reportMode.toUpperCase();
+    if (!["PDF", "CSV"].includes(normalizedReportMode)) {
+      errors.push("reportMode must be either PDF or CSV");
     }
   }
 

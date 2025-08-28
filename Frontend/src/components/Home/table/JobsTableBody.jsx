@@ -2,15 +2,16 @@ import React from "react";
 import { RefreshCw } from "lucide-react";
 import JobsTableRow from "./JobsTableRow";
 
-const JobsTableBody = ({ 
-  loading, 
-  jobs, 
-  searchTerm, 
-  onEdit, 
-  onDelete, 
-  onToggleStatus, 
-  getStatusColor, 
-  getDeliveryMethodIcon 
+const JobsTableBody = ({
+  loading,
+  jobs,
+  searchTerm,
+  onEdit,
+  onDelete,
+  onToggleStatus,
+  getStatusColor,
+  getDeliveryMethodIcon,
+  getReportModeIcon,
 }) => {
   if (loading) {
     return (
@@ -56,6 +57,7 @@ const JobsTableBody = ({
           onToggleStatus={onToggleStatus}
           getStatusColor={getStatusColor}
           getDeliveryMethodIcon={getDeliveryMethodIcon}
+          getReportModeIcon={getReportModeIcon}
         />
       ))}
     </tbody>

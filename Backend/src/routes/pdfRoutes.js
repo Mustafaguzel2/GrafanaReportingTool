@@ -3,6 +3,7 @@ const router = express.Router();
 const pdfController = require("../controllers/pdfController");
 const dbController = require("../controllers/dbController");
 const checkAuthMiddleware = require("../middlewares/checkAuth");
+const { dataExtractor } = require("../controllers/csvController");
 
 // Health check endpoint
 router.get("/health", (req, res) => {
@@ -66,6 +67,9 @@ router.put(
   checkAuthMiddleware,
   dbController.updateSftpConfig
 );
+
+// ===== CSV ROUTES =====
+router.post("/csv/data-extractor", dataExtractor);
 
 // PDF generation endpoint
 router.post("/generate-pdf", pdfController.generatePdf);
