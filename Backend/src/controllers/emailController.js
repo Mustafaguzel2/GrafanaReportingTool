@@ -79,9 +79,9 @@ class EmailController {
   }
 
   /**
-   * Send job completion email with PDF attachment
+   * Send job completion email with PDF or CSV attachment
    * @param {Object} emailConfig - Email configuration from database
-   * @param {string} filePath - Path to the PDF file
+   * @param {string} filePath - Path to the attachment file
    * @param {Object} jobDetails - Job details for template variables
    * @returns {Promise<Object>} Email sending result
    */
@@ -94,8 +94,13 @@ class EmailController {
 
       // Validate file exists
       if (!fs.existsSync(filePath)) {
-        throw new Error(`PDF file not found: ${filePath}`);
+        throw new Error(`Report file not found: ${filePath}`);
       }
+
+      // Determine content type based on file extension or report mode
+      const isCSV = jobDetails.reportMode === 'CSV' || filePath.toLowerCase().endsWith('.csv');
+      const contentType = isCSV ? 'text/csv' : 'application/pdf';
+      const fileType = isCSV ? 'CSV' : 'PDF';
 
       // Read logo file for embedding in email
       const logoPath = path.join(__dirname, '..', 'public', 'images', 'Reporting_A1_logo.png');
@@ -118,18 +123,20 @@ class EmailController {
         attachments: [{
           filename: this.generateAttachmentFilename(jobDetails),
           path: filePath,
-          contentType: 'application/pdf'
+          contentType: contentType
         }]
       };
 
       // Send email with retry logic
       const result = await this.sendEmailWithRetry(mailOptions, jobDetails.jobId);
 
-      await logToDatabase(jobDetails.jobId, 'INFO', 'Email sent successfully', null, null, {
+      await logToDatabase(jobDetails.jobId, 'INFO', `${fileType} email sent successfully`, null, null, {
         recipient: emailConfig.recipient,
         subject: emailConfig.subject,
         filePath: filePath,
-        messageId: result.messageId
+        messageId: result.messageId,
+        reportMode: jobDetails.reportMode,
+        fileType: fileType
       });
 
       return {
@@ -142,6 +149,7 @@ class EmailController {
       await logToDatabase(jobDetails.jobId, 'ERROR', `Failed to send email: ${error.message}`, null, null, {
         recipient: emailConfig.recipient,
         filePath: filePath,
+        reportMode: jobDetails.reportMode,
         stack: error.stack
       });
       throw error;
@@ -255,31 +263,39 @@ class EmailController {
    * @returns {string} Generated filename
    */
   generateAttachmentFilename(jobDetails) {
-    const { companyName, dashboardId, dashboardTitle, dateRange, fileName } = jobDetails;
+    const { companyName, dashboardId, dashboardTitle, dateRange, fileName, reportMode } = jobDetails;
     const date = new Date().toISOString().split('T')[0];
     const sanitizedCompany = companyName.replace(/[^a-zA-Z0-9]/g, '_');
     const sanitizedRange = dateRange.replace(/[^a-zA-Z0-9]/g, '_');
     
+    // Determine file extension based on report mode
+    const fileExtension = reportMode === 'CSV' ? '.csv' : '.pdf';
+    
+    // If we already have a fileName, use it
+    if (fileName && fileName.includes('.')) {
+      return fileName;
+    }
+    
     // Use dashboard title if available
     if (dashboardTitle) {
       const sanitizedTitle = dashboardTitle.replace(/[^a-zA-Z0-9\s]/g, '_').replace(/\s+/g, '_');
-      return `${sanitizedTitle}_${sanitizedCompany}_${sanitizedRange}_${date}.pdf`;
+      return `${sanitizedTitle}_${sanitizedCompany}_${sanitizedRange}_${date}${fileExtension}`;
     }
     
     // If we have a fileName that contains the dashboard title, use it
     if (fileName && !fileName.includes('Dashboard_') && !fileName.includes('default_dashboard')) {
       // Extract dashboard title from the filename (remove extension and time range)
-      const baseFileName = fileName.replace('.pdf', '');
+      const baseFileName = fileName.replace(/\.(pdf|csv)$/, '');
       const parts = baseFileName.split('_');
       if (parts.length > 1) {
         // Remove the last part (time range) and use the rest as dashboard title
-        const dashboardTitle = parts.slice(0, -1).join('_');
-        return `${dashboardTitle}_${sanitizedCompany}_${sanitizedRange}_${date}.pdf`;
+        const dashboardTitleFromFile = parts.slice(0, -1).join('_');
+        return `${dashboardTitleFromFile}_${sanitizedCompany}_${sanitizedRange}_${date}${fileExtension}`;
       }
     }
     
     // Fallback to original format
-    return `report_${sanitizedCompany}_${dashboardId}_${sanitizedRange}_${date}.pdf`;
+    return `report_${sanitizedCompany}_${dashboardId}_${sanitizedRange}_${date}${fileExtension}`;
   }
 
   /**

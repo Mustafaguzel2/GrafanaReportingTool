@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE `job` ADD COLUMN `panelId` VARCHAR(191) NULL,
+    ADD COLUMN `reportMode` ENUM('CSV', 'PDF') NOT NULL DEFAULT 'PDF';

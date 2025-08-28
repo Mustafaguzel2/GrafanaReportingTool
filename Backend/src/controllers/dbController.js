@@ -22,7 +22,9 @@ const createJob = async (req, res) => {
       companyName: jobData.companyName,
       deliveryMethod: jobData.deliveryMethod,
       cron: jobData.cron,
-      dateRange: jobData.dateRange
+      dateRange: jobData.dateRange,
+      reportMode: jobData.reportMode,
+      panelId: jobData.panelId || null
     });
 
     // Validate job data
@@ -849,15 +851,28 @@ const getMyJobs = async (req, res) => {
     // Add filters
     if (search) {
       whereClause.OR = [
-        { dashboardId: { contains: search, mode: "insensitive" } },
-        { companyName: { contains: search, mode: "insensitive" } },
+        { dashboardId: { contains: search } },
+        { companyName: { contains: search } },
       ];
     }
 
     if (status) whereClause.status = status;
     if (deliveryMethod) whereClause.deliveryMethod = deliveryMethod;
-    if (companyName) whereClause.companyName = { contains: companyName, mode: "insensitive" };
+    if (companyName) whereClause.companyName = { contains: companyName };
     if (isActive !== undefined) whereClause.isActive = isActive === "true";
+
+    // Validate sort fields
+    const allowedSortFields = [
+      "createdAt",
+      "updatedAt", 
+      "dashboardId",
+      "companyName",
+      "status",
+      "lastRun",
+      "nextRun",
+    ];
+    const sortField = allowedSortFields.includes(sortBy) ? sortBy : "createdAt";
+    const orderBy = { [sortField]: sortOrder === "asc" ? "asc" : "desc" };
 
     // Get user's jobs with pagination
     const [jobs, total] = await Promise.all([
@@ -882,7 +897,7 @@ const getMyJobs = async (req, res) => {
             select: { jobRuns: true },
           },
         },
-        orderBy: { [sortBy]: sortOrder },
+        orderBy,
         skip,
         take,
       }),

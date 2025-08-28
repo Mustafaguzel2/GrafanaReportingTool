@@ -3,11 +3,11 @@ import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { EditRow } from "@/components/Home/dialogs";
-import { 
-  Pagination, 
-  SearchBar, 
-  JobsTableHeader, 
-  JobsTableBody 
+import {
+  Pagination,
+  SearchBar,
+  JobsTableHeader,
+  JobsTableBody,
 } from "@/components/Home/table";
 
 const JobsTable = () => {
@@ -30,7 +30,7 @@ const JobsTable = () => {
         }/jobs/search/${searchTerm}?page=${page}&limit=${jobsPerPage}`,
         {
           method: "GET",
-          credentials: 'include',
+          credentials: "include",
           headers: {
             "Content-Type": "application/json",
           },
@@ -102,7 +102,7 @@ const JobsTable = () => {
         `${import.meta.env.VITE_BACKEND_URL}/jobs/${id}`,
         {
           method: "DELETE",
-          credentials: 'include',
+          credentials: "include",
         }
       );
       if (!response.ok) {
@@ -136,6 +136,10 @@ const JobsTable = () => {
     return method === "EMAIL" ? "📧" : "📁";
   };
 
+  const getReportModeIcon = (mode) => {
+    return mode === "PDF" ? "📄" : "📊";
+  };
+
   const handleEdit = (job) => {
     setSelectedJob(job);
     setIsEditOpen(true);
@@ -157,7 +161,7 @@ const JobsTable = () => {
         `${import.meta.env.VITE_BACKEND_URL}/jobs/${id}/toggle`,
         {
           method: "PUT",
-          credentials: 'include',
+          credentials: "include",
         }
       );
       if (!response.ok) {
@@ -212,10 +216,11 @@ const JobsTable = () => {
               onToggleStatus={handleToggleJobStatus}
               getStatusColor={getStatusColor}
               getDeliveryMethodIcon={getDeliveryMethodIcon}
+              getReportModeIcon={getReportModeIcon}
             />
           </table>
         </div>
-        
+
         {/* Pagination - Outside table for better centering */}
         {totalPages > 1 && (
           <div className="flex justify-center mt-6">

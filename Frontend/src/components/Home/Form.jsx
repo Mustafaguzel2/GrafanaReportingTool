@@ -4,11 +4,11 @@ import { Button } from "@/components/ui/button";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
-import { 
-  BasicJobFields, 
-  TabSelector, 
-  SftpConfig, 
-  EmailConfig 
+import {
+  BasicJobFields,
+  TabSelector,
+  SftpConfig,
+  EmailConfig,
 } from "@/components/Home/forms";
 import { describeCron } from "../../lib/cronValidation";
 
@@ -46,6 +46,8 @@ const FormComponent = ({ onJobCreated }) => {
       dateRange: "",
       companyName: "",
       cron: "",
+      reportMode: "PDF",
+      panelId: "",
       email: {
         recipient: "",
         subject: "",
@@ -79,6 +81,8 @@ const FormComponent = ({ onJobCreated }) => {
         dateRange: data.dateRange,
         companyName: data.companyName,
         cron: data.cron,
+        reportMode: data.reportMode,
+        panelId: data.panelId,
         deliveryMethod: activeTab === "email" ? "EMAIL" : "SFTP",
         ...(activeTab === "email" && {
           emailConfig: {
@@ -144,14 +148,14 @@ const FormComponent = ({ onJobCreated }) => {
         <div className="space-y-6">
           <div className="text-center space-y-2">
             <h2 className="text-3xl font-bold tracking-tight">
-              Schedule Dashboard
+              Schedule Report
             </h2>
           </div>
 
           <div className="bg-gradient-to-br from-card/90 to-card/50 backdrop-blur-sm border-2 border-primary/10 rounded-2xl p-4 md:p-8 shadow-xl shadow-primary/5 max-h-[85vh] overflow-y-auto">
             <Form {...form} className="space-y-6">
               <FormDescription className="bg-gradient-to-br from-primary/80 to-primary/40 bg-clip-text text-transparent text-xl text-center mb-6 font-medium">
-                Configure automated PDF exports for your dashboards
+                Configure automated PDF or CSV exports for your reports
               </FormDescription>
               <form
                 className="space-y-6"
@@ -163,7 +167,10 @@ const FormComponent = ({ onJobCreated }) => {
                   className="w-full bg-muted/10 rounded-lg p-4 mb-2"
                   id="tab-content"
                 >
-                  <TabSelector activeTab={activeTab} onTabChange={handleTabChange} />
+                  <TabSelector
+                    activeTab={activeTab}
+                    onTabChange={handleTabChange}
+                  />
 
                   {/* Tab Content */}
                   <div className="w-full relative">
@@ -184,7 +191,10 @@ const FormComponent = ({ onJobCreated }) => {
                           : "opacity-0 transform translate-x-4 absolute inset-0 pointer-events-none"
                       }`}
                     >
-                      <EmailConfig form={form} isActive={activeTab === "email"} />
+                      <EmailConfig
+                        form={form}
+                        isActive={activeTab === "email"}
+                      />
                     </div>
 
                     {/* Invisible placeholder to maintain consistent height */}
@@ -205,9 +215,7 @@ const FormComponent = ({ onJobCreated }) => {
                     className="w-full h-11 text-base font-medium"
                     disabled={isSubmitting}
                   >
-                    {isSubmitting
-                      ? "📅 Scheduling..."
-                      : "📅 Schedule Dashboard"}
+                    {isSubmitting ? "📅 Scheduling..." : "📅 Schedule Report"}
                   </Button>
                 </div>
               </form>

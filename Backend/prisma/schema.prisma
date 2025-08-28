@@ -27,6 +27,11 @@ enum DeliveryMethod {
   SFTP
 }
 
+enum ReportMode {
+  CSV
+  PDF
+}
+
 enum Role {
   ADMIN
   CREATOR
@@ -60,6 +65,8 @@ model Job {
   dateRange      String         @db.VarChar(191)
   cron           String         @db.VarChar(191)
   deliveryMethod DeliveryMethod
+  reportMode     ReportMode     @default(PDF)
+  panelId        String?        @db.VarChar(191)
   status         JobStatus      @default(PENDING)
   error          String?        @db.Text
   lastRun        DateTime?
