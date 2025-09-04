@@ -78,13 +78,50 @@ const validateEmailConfig = (data) => {
   if (!data.subject) errors.push("subject is required");
   if (!data.body) errors.push("body is required");
 
-  // Basic email validation
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (data.recipient && !emailRegex.test(data.recipient)) {
-    errors.push("recipient must be a valid email address");
+  // Validate email recipient(s) - supports both single and multiple emails
+  if (data.recipient) {
+    const result = validateMultipleEmailsFormat(data.recipient);
+    if (result !== true) {
+      errors.push(result);
+    }
   }
 
   return errors;
+};
+
+/**
+ * Validate email recipient format (single or multiple comma-separated emails)
+ * @param {string} recipientString - Email string to validate
+ * @returns {boolean|string} True if valid, error message if invalid
+ */
+const validateMultipleEmailsFormat = (recipientString) => {
+  if (!recipientString || typeof recipientString !== 'string') {
+    return "recipient must be a string";
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  
+  // Check if it contains comma (multiple emails)
+  if (recipientString.includes(',')) {
+    const emails = recipientString.split(',').map(email => email.trim()).filter(email => email.length > 0);
+    
+    // Check for empty emails after splitting
+    if (emails.length === 0) {
+      return "Please provide at least one valid email address";
+    }
+    
+    // Validate each email
+    for (const email of emails) {
+      if (!emailRegex.test(email)) {
+        return `Invalid email address: ${email}`;
+      }
+    }
+    return true;
+  } else {
+    // Single email validation
+    const email = recipientString.trim();
+    return emailRegex.test(email) || "recipient must be a valid email address";
+  }
 };
 
 const validateSftpConfig = (data) => {
@@ -111,4 +148,5 @@ module.exports = {
   validateJobData,
   validateEmailConfig,
   validateSftpConfig,
+  validateMultipleEmailsFormat,
 };

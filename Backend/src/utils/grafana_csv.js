@@ -25,8 +25,8 @@ const grafana_csv = (transformedData, options = {}) => {
   // Add metadata as comments if requested
   if (addMetadata) {
     csvContent += `# Generated: ${new Date().toISOString()}\n`;
-    csvContent += `# Total Frames: ${transformedData.totalFrames}\n`;
-    csvContent += `# Success: ${transformedData.success}\n`;
+    csvContent += `# \n`;//Title of dashboard and panel
+    csvContent += `# \n`;// time range
     csvContent += `#\n`;
   }
 

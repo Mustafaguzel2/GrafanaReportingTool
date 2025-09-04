@@ -99,7 +99,7 @@ model Job {
 model EmailConfig {
   id        String   @id @default(uuid())
   jobId     String   @unique @db.VarChar(191)
-  recipient String   @db.VarChar(191)
+  recipient String   @db.Text
   subject   String   @db.VarChar(191)
   body      String   @db.Text
   createdAt DateTime @default(now())
