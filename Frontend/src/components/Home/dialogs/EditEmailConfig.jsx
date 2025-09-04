@@ -1,5 +1,6 @@
 import React from "react";
 import FormRow from "../forms/FormRow";
+import { validateMultipleEmails } from "@/lib/emailValidation";
 
 const EditEmailConfig = ({ form }) => {
   return (
@@ -11,14 +12,12 @@ const EditEmailConfig = ({ form }) => {
         <FormRow
           form={form}
           name="emailConfig.recipient"
-          label="Email Recipient *"
-          placeholder="Enter email recipient"
+          label="Email Recipient(s) *"
+          placeholder="user1@example.com, user2@example.com"
+          description="Enter single email or multiple emails separated by commas"
           rules={{
             required: "Email recipient is required",
-            pattern: {
-              value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-              message: "Please enter a valid email address",
-            },
+            validate: validateMultipleEmails,
           }}
         />
         <FormRow

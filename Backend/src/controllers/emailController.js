@@ -109,6 +109,9 @@ class EmailController {
         logoBase64 = fs.readFileSync(logoPath, { encoding: 'base64' });
       }
 
+      // Parse multiple recipients from the recipient field (comma-separated)
+      const recipients = this.parseMultipleRecipients(emailConfig.recipient);
+
       // Generate email content
       const htmlContent = EmailTemplate.generateJobCompletionEmail(emailConfig, jobDetails, logoBase64);
       const plainTextContent = EmailTemplate.generatePlainText(htmlContent);
@@ -116,7 +119,7 @@ class EmailController {
       // Prepare email options
       const mailOptions = {
         from: config.smtp.from,
-        to: emailConfig.recipient,
+        to: recipients, // Nodemailer accepts array or comma-separated string
         subject: emailConfig.subject,
         text: plainTextContent,
         html: htmlContent,
@@ -130,8 +133,9 @@ class EmailController {
       // Send email with retry logic
       const result = await this.sendEmailWithRetry(mailOptions, jobDetails.jobId);
 
-      await logToDatabase(jobDetails.jobId, 'INFO', `${fileType} email sent successfully`, null, null, {
-        recipient: emailConfig.recipient,
+      await logToDatabase(jobDetails.jobId, 'INFO', `${fileType} email sent successfully to multiple recipients`, null, null, {
+        recipients: recipients.join(', '),
+        recipientCount: recipients.length,
         subject: emailConfig.subject,
         filePath: filePath,
         messageId: result.messageId,
@@ -142,7 +146,8 @@ class EmailController {
       return {
         success: true,
         messageId: result.messageId,
-        recipient: emailConfig.recipient
+        recipients: recipients.join(', '),
+        recipientCount: recipients.length
       };
 
     } catch (error) {
@@ -177,6 +182,9 @@ class EmailController {
         logoBase64 = fs.readFileSync(logoPath, { encoding: 'base64' });
       }
 
+      // Parse multiple recipients from the recipient field (comma-separated)
+      const recipients = this.parseMultipleRecipients(emailConfig.recipient);
+
       // Generate error email content
       const htmlContent = EmailTemplate.generateErrorEmail(emailConfig, jobDetails, errorMessage, logoBase64);
       const plainTextContent = EmailTemplate.generatePlainText(htmlContent);
@@ -184,7 +192,7 @@ class EmailController {
       // Prepare email options
       const mailOptions = {
         from: config.smtp.from,
-        to: emailConfig.recipient,
+        to: recipients, // Nodemailer accepts array or comma-separated string
         subject: 'Report Generation Failed - ' + emailConfig.subject,
         text: plainTextContent,
         html: htmlContent
@@ -193,15 +201,17 @@ class EmailController {
       // Send email with retry logic
       const result = await this.sendEmailWithRetry(mailOptions, jobDetails.jobId);
 
-      await logToDatabase(jobDetails.jobId, 'INFO', 'Error notification email sent', null, null, {
-        recipient: emailConfig.recipient,
+      await logToDatabase(jobDetails.jobId, 'INFO', 'Error notification email sent to multiple recipients', null, null, {
+        recipients: recipients.join(', '),
+        recipientCount: recipients.length,
         messageId: result.messageId
       });
 
       return {
         success: true,
         messageId: result.messageId,
-        recipient: emailConfig.recipient
+        recipients: recipients.join(', '),
+        recipientCount: recipients.length
       };
 
     } catch (error) {
@@ -379,6 +389,52 @@ class EmailController {
 
     status.configured = status.missingFields.length === 0;
     return status;
+  }
+
+  /**
+   * Parse multiple recipients from a comma-separated string
+   * @param {string} recipientString - String containing recipient emails (e.g., "email1@domain.com, email2@domain.com")
+   * @returns {Array} Always returns array of valid email addresses
+   */
+  parseMultipleRecipients(recipientString) {
+    if (!recipientString || typeof recipientString !== 'string') {
+      throw new Error('Recipient string is required and must be a string');
+    }
+
+    let emails = [];
+
+    // Check if string contains comma (multiple recipients)
+    if (recipientString.includes(',')) {
+      // Split by comma and clean up
+      emails = recipientString
+        .split(',')
+        .map(email => email.trim())
+        .filter(email => email.length > 0)
+        .filter(email => this.isValidEmail(email));
+    } else {
+      // Single recipient - validate and add to array
+      const email = recipientString.trim();
+      if (this.isValidEmail(email)) {
+        emails = [email];
+      }
+    }
+
+    // Always ensure we have at least one valid email
+    if (emails.length === 0) {
+      throw new Error(`No valid email addresses found in: ${recipientString}`);
+    }
+
+    return emails;
+  }
+
+  /**
+   * Validate email address format
+   * @param {string} email - Email address to validate
+   * @returns {boolean} True if email is valid
+   */
+  isValidEmail(email) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
   }
 
   /**

@@ -45,7 +45,7 @@ const LoginForm = () => {
         const result = await response.json();
 
         if (response.ok) {
-          toast.success("Login successful! Welcome back!");
+          toast.success("Login successful! Welcome!");
           form.reset();
           window.location.reload();
         } else {
@@ -83,7 +83,7 @@ const LoginForm = () => {
                 />
               </svg>
             </div>
-            <h1 className="text-3xl font-bold text-foreground">Welcome Back</h1>
+            <h1 className="text-3xl font-bold text-foreground">Welcome</h1>
           </div>
 
           <Form {...form}>

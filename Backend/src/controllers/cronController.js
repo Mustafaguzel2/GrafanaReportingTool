@@ -96,7 +96,7 @@ class CronController {
           timezone: config.timezone,
         }
       );
-      
+
       // Store in memory
       this.activeJobs.set(job.id, cronTask);
 
@@ -345,7 +345,7 @@ class CronController {
       }
 
       const { from, to } = await convertTimeRangeLabel(dateRange);
-      
+
       await logToDatabase(
         job.id,
         "INFO",
@@ -362,14 +362,14 @@ class CronController {
       );
 
       const csvData = await dataExtractor(dashboardId, panelId, from, to);
-      
+
       if (!csvData.success) {
         throw new Error("Failed to generate CSV data");
       }
 
       // Use the absolute file path from CSV generation
       const absoluteFilePath = csvData.csv.filePath;
-      
+
       await logToDatabase(
         job.id,
         "INFO",
@@ -603,7 +603,7 @@ class CronController {
         await logToDatabase(
           job.id,
           "INFO",
-          `${job.reportMode || 'PDF'} email delivery completed`,
+          `${job.reportMode || "PDF"} email delivery completed`,
           null,
           null,
           {
@@ -620,7 +620,7 @@ class CronController {
         await logToDatabase(
           job.id,
           "INFO",
-          `${job.reportMode || 'PDF'} SFTP upload completed`,
+          `${job.reportMode || "PDF"} SFTP upload completed`,
           null,
           null,
           {
@@ -637,7 +637,7 @@ class CronController {
       await logToDatabase(
         job.id,
         "ERROR",
-        `${job.reportMode || 'PDF'} delivery failed: ${error.message}`,
+        `${job.reportMode || "PDF"} delivery failed: ${error.message}`,
         null,
         null,
         {
@@ -678,11 +678,12 @@ class CronController {
       await logToDatabase(
         job.id,
         "INFO",
-        `Email sent successfully for ${job.reportMode || 'PDF'} report`,
+        `Email sent successfully for ${job.reportMode || "PDF"} report`,
         null,
         null,
         {
-          recipient: emailConfig.recipient,
+          recipients: emailResult.recipients || emailConfig.recipient,
+          recipientCount: emailResult.recipientCount || 1,
           subject: emailConfig.subject,
           messageId: emailResult.messageId,
           reportMode: job.reportMode,
