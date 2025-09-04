@@ -177,13 +177,26 @@ const dataExtractor = async (dashboardId, panelId, from, to) => {
     const sanitizedPanel = panelTitle.replace(/[^a-zA-Z0-9_-]/g, "_");
     const baseFilename = `${sanitizedDashboard}_${sanitizedPanel}_${from}_${to}`;
 
-    // CSV generation options
+    // CSV generation options - Using semicolon for better Excel compatibility
     const csvOptions = {
-      delimiter: ",",
+      delimiter: ";", // Semicolon is more Excel-friendly in many locales
       includeHeaders: true,
       dateFormat: "ISO",
       escapeQuotes: true,
       addMetadata: true,
+      addBOM: true,
+      dashboard: {
+        title: dashboardName,
+        id: dashboardId,
+      },
+      panel: {
+        title: panelTitle,
+        id: panelId,
+      },
+      timeRange: {
+        from: from,
+        to: to,
+      },
     };
 
     const csvResult = generateCsvExport(
