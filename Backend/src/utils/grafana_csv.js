@@ -13,7 +13,11 @@ const grafana_csv = (transformedData, options = {}) => {
     includeHeaders = true,
     dateFormat = 'ISO', // 'ISO', 'timestamp', 'locale'
     escapeQuotes = true,
-    addMetadata = true
+    addMetadata = true,
+    addBOM = true,
+    dashboard = null,
+    panel = null,
+    timeRange = null
   } = options;
 
   if (!transformedData || !transformedData.data || !Array.isArray(transformedData.data)) {
@@ -22,11 +26,27 @@ const grafana_csv = (transformedData, options = {}) => {
 
   let csvContent = '';
   
+  // Add UTF-8 BOM for Excel compatibility
+  if (addBOM) {
+    csvContent += '\ufeff'; // UTF-8 BOM
+  }
+  
   // Add metadata as comments if requested
   if (addMetadata) {
-    csvContent += `# Generated: ${new Date().toISOString()}\n`;
-    csvContent += `# \n`;//Title of dashboard and panel
-    csvContent += `# \n`;// time range
+    csvContent += `# Generated: ${getCurrentTimestamp()}\n`;
+    
+    if (dashboard && dashboard.title) {
+      csvContent += `# Dashboard: ${dashboard.title}\n`;
+    }
+    
+    if (panel && panel.title) {
+      csvContent += `# Panel: ${panel.title}\n`;
+    }
+    
+    if (timeRange && timeRange.from && timeRange.to) {
+      csvContent += `# Time Range: ${timeRange.from} to ${timeRange.to}\n`;
+    }
+    
     csvContent += `#\n`;
   }
 
@@ -36,8 +56,7 @@ const grafana_csv = (transformedData, options = {}) => {
       csvContent += '\n'; // Add separator between frames
     }
 
-    // Add frame metadata
-    if (addMetadata && transformedData.totalFrames > 1) {
+    if (addMetadata && frameIndex > 0) {
       csvContent += `# Frame ${frameIndex + 1} (RefId: ${frame.refId || 'Unknown'})\n`;
     }
 
@@ -116,9 +135,10 @@ const grafana_csv = (transformedData, options = {}) => {
  * @param {string} csvContent - The CSV content to save
  * @param {string} filename - The filename (without extension)
  * @param {string} outputDir - The output directory path
+ * @param {string} delimiter - The delimiter used (for filename suffix)
  * @returns {string} The full path to the saved file
  */
-const saveCsvFile = (csvContent, filename, outputDir = null) => {
+const saveCsvFile = (csvContent, filename, outputDir = null, delimiter = ',') => {
   // Default output directory
   const defaultOutputDir = path.join(__dirname, '../../output');
   const finalOutputDir = outputDir || defaultOutputDir;
@@ -131,11 +151,14 @@ const saveCsvFile = (csvContent, filename, outputDir = null) => {
   // Sanitize filename
   const sanitizedFilename = filename.replace(/[^a-zA-Z0-9_-]/g, '_');
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const fullFilename = `${sanitizedFilename}_${timestamp}.csv`;
+  
+  // Add delimiter info to filename for clarity
+  const delimiterSuffix = delimiter === ';' ? '_excel' : '';
+  const fullFilename = `${sanitizedFilename}${delimiterSuffix}_${timestamp}.csv`;
   const filePath = path.join(finalOutputDir, fullFilename);
   
-  // Write file
-  fs.writeFileSync(filePath, csvContent, 'utf8');
+  // Write file with explicit UTF-8 encoding
+  fs.writeFileSync(filePath, csvContent, { encoding: 'utf8' });
   
   return filePath;
 };
@@ -150,7 +173,7 @@ const saveCsvFile = (csvContent, filename, outputDir = null) => {
 const generateCsvExport = (transformedData, filename = 'grafana_export', options = {}) => {
   try {
     const csvContent = grafana_csv(transformedData, options);
-    const filePath = saveCsvFile(csvContent, filename, options.outputDir);
+    const filePath = saveCsvFile(csvContent, filename, options.outputDir, options.delimiter);
     
     const stats = fs.statSync(filePath);
     
@@ -162,7 +185,7 @@ const generateCsvExport = (transformedData, filename = 'grafana_export', options
       rows: transformedData.data ? transformedData.data.reduce((total, frame) => total + (frame.rows ? frame.rows.length : 0), 0) : 0,
       columns: transformedData.data && transformedData.data.length > 0 ? transformedData.data[0].columns?.length || 0 : 0,
       frames: transformedData.totalFrames || 0,
-      generatedAt: new Date().toISOString()
+      generatedAt: getCurrentTimestamp()
     };
   } catch (error) {
     return {
@@ -179,11 +202,40 @@ const generateCsvExport = (transformedData, filename = 'grafana_export', options
  * @returns {string} Escaped value
  */
 const escapeValue = (value, delimiter) => {
-  // If value contains delimiter, newlines, or quotes, wrap in quotes and escape internal quotes
-  if (value.includes(delimiter) || value.includes('\n') || value.includes('\r') || value.includes('"')) {
-    return '"' + value.replace(/"/g, '""') + '"';
+  // Convert to string if not already
+  const stringValue = String(value);
+  
+  // Check if value needs to be quoted
+  const needsQuoting = stringValue.includes(delimiter) || 
+                      stringValue.includes('\n') || 
+                      stringValue.includes('\r') || 
+                      stringValue.includes('"') ||
+                      stringValue.includes(',') ||
+                      stringValue.includes(';');
+  
+  if (needsQuoting) {
+    return '"' + stringValue.replace(/"/g, '""') + '"';
   }
-  return value;
+  return stringValue;
+};
+
+/**
+ * Helper function to get current timestamp in the configured timezone
+ * @returns {string} Formatted timestamp with timezone
+ */
+const getCurrentTimestamp = () => {
+  const timezone = process.env.TIMEZONE || 'UTC';
+  const formattedDate = new Date().toLocaleString('en-US', { 
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  });
+  return `${formattedDate} (${timezone})`;
 };
 
 /**
@@ -224,5 +276,6 @@ module.exports = {
   saveCsvFile,
   generateCsvExport,
   escapeValue,
-  formatDate
+  formatDate,
+  getCurrentTimestamp
 };
