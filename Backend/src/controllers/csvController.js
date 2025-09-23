@@ -181,7 +181,7 @@ const dataExtractor = async (dashboardId, panelId, from, to) => {
     const csvOptions = {
       delimiter: ";", // Semicolon is more Excel-friendly in many locales
       includeHeaders: true,
-      dateFormat: "ISO",
+      dateFormat: "excel", // Options: 'ISO', 'timestamp', 'unix', 'locale', 'date', 'datetime', 'excel', 'excel_date', 'excel_time', 'excel_serial'
       escapeQuotes: true,
       addMetadata: true,
       addBOM: true,

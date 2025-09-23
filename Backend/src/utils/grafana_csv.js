@@ -73,6 +73,12 @@ const grafana_csv = (transformedData, options = {}) => {
     if (includeHeaders) {
       const headers = columns.map(col => {
         let header = col.name || 'Unknown';
+        
+        // Add Excel-friendly prefix for time fields to help Excel recognize them
+        if (isTimeField(col)) {
+          header = `[Date] ${header}`;
+        }
+        
         if (escapeQuotes) {
           header = escapeValue(header, delimiter);
         }
@@ -91,9 +97,9 @@ const grafana_csv = (transformedData, options = {}) => {
           return '';
         }
         
-        // Handle time/date fields
-        if (col.type === 'time' || col.name.toLowerCase().includes('time') || col.name.toLowerCase().includes('date')) {
-          value = formatDate(value, dateFormat);
+        // Handle time/date fields with improved detection
+        if (isTimeField(col)) {
+          value = formatDate(value, dateFormat, col);
         }
         
         // Handle numbers
@@ -239,17 +245,49 @@ const getCurrentTimestamp = () => {
 };
 
 /**
- * Helper function to format dates
+ * Helper function to detect if a column is a time/date field
+ * @param {Object} col - Column object with name, type, and typeInfo
+ * @returns {boolean} True if the column is a time/date field
+ */
+const isTimeField = (col) => {
+  // Check Grafana field type
+  if (col.type === 'time') {
+    return true;
+  }
+  
+  // Check typeInfo for more specific time types
+  if (col.typeInfo && col.typeInfo.frame) {
+    const frameType = col.typeInfo.frame;
+    if (frameType === 'time' || frameType === 'Time') {
+      return true;
+    }
+  }
+  
+  // Check for common time field names
+  const timeFieldNames = ['time', 'timestamp', 'date', 'datetime', 'created_at', 'updated_at', 'start_time', 'end_time'];
+  const fieldName = col.name.toLowerCase();
+  
+  return timeFieldNames.some(timeName => fieldName.includes(timeName));
+};
+
+/**
+ * Helper function to format dates with more options
  * @param {*} value - The date value to format
  * @param {string} format - The format type
+ * @param {Object} col - Column information for context
  * @returns {string} Formatted date
  */
-const formatDate = (value, format) => {
+const formatDate = (value, format, col = null) => {
   let date;
   
   // Handle timestamp (milliseconds)
   if (typeof value === 'number') {
-    date = new Date(value);
+    // Check if it's already in seconds (Unix timestamp)
+    if (value < 10000000000) { // Less than year 2286 in milliseconds
+      date = new Date(value * 1000);
+    } else {
+      date = new Date(value);
+    }
   } else if (typeof value === 'string') {
     date = new Date(value);
   } else {
@@ -263,8 +301,28 @@ const formatDate = (value, format) => {
   switch (format) {
     case 'timestamp':
       return date.getTime().toString();
+    case 'unix':
+      return Math.floor(date.getTime() / 1000).toString();
     case 'locale':
       return date.toLocaleString();
+    case 'date':
+      return date.toLocaleDateString();
+    case 'datetime':
+      return date.toLocaleString();
+    case 'excel':
+      // Excel-friendly format: YYYY-MM-DD HH:MM:SS
+      return date.toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, '');
+    case 'excel_date':
+      // Excel-friendly date only: YYYY-MM-DD
+      return date.toISOString().split('T')[0];
+    case 'excel_time':
+      // Excel-friendly time only: HH:MM:SS
+      return date.toISOString().split('T')[1].replace(/\.\d{3}Z$/, '');
+    case 'excel_serial':
+      // Excel serial number format (days since 1900-01-01)
+      const excelEpoch = new Date(1900, 0, 1);
+      const daysDiff = (date.getTime() - excelEpoch.getTime()) / (1000 * 60 * 60 * 24);
+      return daysDiff.toString();
     case 'ISO':
     default:
       return date.toISOString();
@@ -277,5 +335,6 @@ module.exports = {
   generateCsvExport,
   escapeValue,
   formatDate,
+  isTimeField,
   getCurrentTimestamp
 };
