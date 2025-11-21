@@ -14,4 +14,14 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  server: {
+    host: '0.0.0.0', // Listen on all network interfaces for development
+    port: 5173,
+    strictPort: false,
+  },
+  preview: {
+    host: '0.0.0.0', // Listen on all network interfaces for preview
+    port: 5173,
+    strictPort: true,
+  },
 });

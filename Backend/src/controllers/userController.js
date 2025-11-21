@@ -90,7 +90,7 @@ const login = async (req, res) => {
     // Set cookie for httpOnly storage
     res.cookie("authToken", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: config.auth.secureCookie,
       maxAge: 7 * 24 * 60 * 60 * 1000, // 1 week
       sameSite: "lax",
     });
@@ -119,7 +119,7 @@ const logout = async (req, res) => {
     // Clear the httpOnly cookie
     res.cookie("authToken", "", {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: config.auth.secureCookie,
       maxAge: 0,
     });
 

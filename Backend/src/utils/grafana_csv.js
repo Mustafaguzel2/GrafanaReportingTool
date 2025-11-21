@@ -31,6 +31,12 @@ const grafana_csv = (transformedData, options = {}) => {
     csvContent += '\ufeff'; // UTF-8 BOM
   }
   
+  // Add Excel separator directive if using semicolon delimiter
+  // This tells Excel to use semicolon as delimiter when opening the file
+  if (delimiter === ';') {
+    csvContent += 'sep=;\n';
+  }
+  
   // Add metadata as comments if requested
   if (addMetadata) {
     csvContent += `# Generated: ${getCurrentTimestamp()}\n`;

@@ -2,18 +2,23 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import AdminPanel from "./pages/AdminPanel";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { LoadingSpinner } from "@/components/shared";
 
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const isInitialMount = useRef(true);
 
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        setIsLoading(true);
+        // Only show loading spinner on initial mount
+        if (isInitialMount.current) {
+          setIsLoading(true);
+        }
+        
         const response = await fetch(
           `${import.meta.env.VITE_BACKEND_URL}/users/check-auth`,
           {
@@ -27,15 +32,24 @@ function App() {
         if (response.ok) {
           const data = await response.json();
           setIsLoggedIn(data.success);
-          setIsAdmin(data.user.role === "ADMIN");
+          if (data.success && data.user) {
+            setIsAdmin(data.user.role === "ADMIN");
+          } else {
+            setIsAdmin(false);
+          }
         } else {
           setIsLoggedIn(false);
+          setIsAdmin(false);
         }
       } catch (error) {
         console.error("Auth check failed:", error);
         setIsLoggedIn(false);
+        setIsAdmin(false);
       } finally {
-        setIsLoading(false);
+        if (isInitialMount.current) {
+          setIsLoading(false);
+          isInitialMount.current = false;
+        }
       }
     };
 
@@ -63,7 +77,7 @@ function App() {
     <Routes>
       <Route
         path="/"
-        element={isLoggedIn ? <Home /> : <Navigate to="/login" />}
+        element={isLoggedIn ? <Home isAdmin={isAdmin} /> : <Navigate to="/login" />}
       />
       <Route
         path="/login"
@@ -72,7 +86,7 @@ function App() {
       <Route
         path="/admin-panel"
         element={
-          isLoggedIn && isAdmin ? <AdminPanel /> : <Navigate to="/login" />
+          isLoggedIn && isAdmin ? <AdminPanel isAdmin={isAdmin} /> : <Navigate to="/login" />
         }
       />
       <Route path="*" element={<Navigate to="/" />} />

@@ -64,6 +64,27 @@ A robust, enterprise-grade solution for automatically exporting Grafana dashboar
 - **SMTP Server** (for email delivery)
 - **SFTP Server** (for file uploads)
 
+## 🌐 Production Deployment with Nginx (Recommended)
+
+For production deployments, we **highly recommend** using the Nginx reverse proxy setup. This approach:
+
+- ✅ **Eliminates CORS issues** - Frontend and backend served from same origin
+- ✅ **Single port deployment** - Only port 80/443 needs to be open
+- ✅ **Enhanced security** - Backend not directly exposed
+- ✅ **SSL/TLS ready** - Easy to add HTTPS support
+
+**See [NGINX_SETUP.md](NGINX_SETUP.md) for detailed setup instructions.**
+
+Quick start with Nginx:
+```bash
+# Update environment variables
+VITE_BACKEND_URL=/api
+NGINX_PORT=80
+
+# Start with Nginx reverse proxy
+docker-compose -f docker-compose.prod.yml up -d --build
+```
+
 ## 🚀 Quick Start
 
 ### 1. Clone the Repository
@@ -94,6 +115,9 @@ GRAFANA_URL=http://your-grafana-instance:3000
 EXPORT_SERVER_PORT=3001
 TIMEZONE=UTC
 
+# Auth / Cookie Configuration
+COOKIE_SECURE=true
+
 # Database Configuration
 DATABASE_URL="postgresql://username:password@localhost:5432/grafana_pdf_exporter"
 
@@ -110,6 +134,8 @@ FORCE_KIOSK_MODE=true
 NAVIGATION_TIMEOUT=120000
 DEBUG_MODE=true
 ```
+
+> **Note:** Keep `COOKIE_SECURE=true` for HTTPS deployments. Set it to `false` only if your environment serves the app over plain HTTP so that login cookies can be stored by the browser.
 
 #### Frontend Configuration
 
@@ -258,11 +284,17 @@ For complete API documentation, see [API_DOCUMENTATION.md](Backend/API_DOCUMENTA
 
 ## 🐳 Docker Deployment
 
-### Production Deployment
+### Production Deployment (with Nginx Reverse Proxy - Recommended)
 
 ```bash
-# Build and start services
-docker-compose -f docker-compose.prod.yml up -d
+# Configure environment for Nginx setup
+cp env.production .env
+# Edit .env and set:
+# NGINX_PORT=80
+# VITE_BACKEND_URL=/api
+
+# Build and start services (includes Nginx)
+docker-compose -f docker-compose.prod.yml up -d --build
 
 # View logs
 docker-compose -f docker-compose.prod.yml logs -f
@@ -270,6 +302,25 @@ docker-compose -f docker-compose.prod.yml logs -f
 # Stop services
 docker-compose -f docker-compose.prod.yml down
 ```
+
+**Access the application**: `http://your-server-ip` (single port!)
+
+For detailed Nginx setup and configuration, see **[NGINX_SETUP.md](NGINX_SETUP.md)**
+
+### Alternative: Direct Deployment (without Nginx)
+
+If you prefer direct access to backend and frontend (not recommended for production):
+
+```bash
+# In .env, set:
+# VITE_BACKEND_URL=http://your-server-ip:3001
+# CORS_ALLOWED_ORIGINS=http://your-server-ip:5173
+
+# Start only backend and frontend
+docker-compose -f docker-compose.prod.yml up -d backend frontend
+```
+
+**Note**: This approach requires opening multiple ports and proper CORS configuration.
 
 ### Docker Management Script
 
@@ -392,9 +443,11 @@ npm run test:email
 
 ### Network Security
 
-- CORS properly configured
+- **Nginx reverse proxy** (recommended) eliminates CORS issues
+- CORS properly configured for direct access scenarios
 - Security headers with Helmet.js
 - Rate limiting capabilities
+- Backend and frontend isolated in Docker network
 
 ## 📊 Monitoring and Logging
 

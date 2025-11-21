@@ -25,14 +25,11 @@ class EmailController {
       // Validate email configuration
       this.validateEmailConfig();
 
-      this.transporter = nodemailer.createTransport({
+      // Create transporter configuration
+      const transporterConfig = {
         host: config.smtp.host,
         port: config.smtp.port,
         secure: config.smtp.port === 465, // true for 465, false for other ports
-        auth: {
-          user: config.smtp.user,
-          pass: config.smtp.pass
-        },
         // Additional options for better compatibility
         tls: {
           rejectUnauthorized: false // Allow self-signed certificates
@@ -41,14 +38,25 @@ class EmailController {
         pool: true,
         maxConnections: 1,
         maxMessages: 10
-      });
+      };
+
+      // Only add auth if both user and pass are provided and not empty
+      if (config.smtp.user && config.smtp.pass && config.smtp.user.trim() !== '' && config.smtp.pass.trim() !== '') {
+        transporterConfig.auth = {
+          user: config.smtp.user,
+          pass: config.smtp.pass
+        };
+      }
+
+      this.transporter = nodemailer.createTransport(transporterConfig);
 
       // Verify connection
       await this.transporter.verify();
       await logToDatabase('SYSTEM', 'INFO', 'Email transporter initialized successfully', null, null, {
         host: config.smtp.host,
         port: config.smtp.port,
-        user: config.smtp.user
+        user: config.smtp.user || 'No authentication',
+        auth: config.smtp.user && config.smtp.pass ? 'Enabled' : 'Disabled'
       });
 
     } catch (error) {
@@ -64,7 +72,7 @@ class EmailController {
    * @throws {Error} If configuration is invalid
    */
   validateEmailConfig() {
-    const requiredFields = ['host', 'port', 'user', 'pass', 'from'];
+    const requiredFields = ['host', 'port', 'from'];
     
     for (const field of requiredFields) {
       if (!config.smtp[field]) {
@@ -75,6 +83,11 @@ class EmailController {
     // Validate port number
     if (isNaN(config.smtp.port) || config.smtp.port < 1 || config.smtp.port > 65535) {
       throw new Error(`Invalid SMTP port: ${config.smtp.port}`);
+    }
+
+    // Warn if no authentication is configured
+    if (!config.smtp.user || !config.smtp.pass || config.smtp.user.trim() === '' || config.smtp.pass.trim() === '') {
+      console.warn('SMTP authentication not configured. Using unauthenticated connection.');
     }
   }
 

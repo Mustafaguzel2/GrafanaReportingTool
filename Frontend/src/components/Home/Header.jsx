@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Button } from "@/components/ui";
 import logo from "@/assets/Reporting_A1_logo.png";
 import { useNavigate } from "react-router-dom";
@@ -6,27 +6,9 @@ import { toast } from "sonner";
 import { ChangePassword } from "@/components/Home/dialogs";
 import { ThemeToggle } from "@/components/shared";
 
-const Header = () => {
+const Header = ({ isAdmin = false }) => {
   const navigate = useNavigate();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-
-  useEffect(() => {
-    const checkAuth = async () => {
-      const response = await fetch(
-        `${import.meta.env.VITE_BACKEND_URL}/users/check-auth`,
-        {
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        }
-      );
-      const data = await response.json();
-      setIsAdmin(data.user.role === "ADMIN");
-    };
-    checkAuth();
-  }, []);
 
   const handleLogout = async () => {
     try {

@@ -1,5 +1,4 @@
 const express = require("express");
-const cors = require("cors");
 const path = require("path");
 const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
@@ -18,24 +17,12 @@ app.use((req, res, next) => {
 
 // Simple request logging middleware
 app.use((req, res, next) => {
-  console.log(`${new Date().toISOString()} - ${req.method} ${req.url}`);
+  // Skip logging for health check endpoints
+  if (!req.url.includes('/health') && !req.url.includes('/cron/health')) {
+    console.log(`${new Date().toISOString()} - ${req.method} ${req.url}`);
+  }
   next();
 });
-
-// Main CORS configuration
-app.use(
-  cors({
-    origin: [
-      "http://zabbixreporting.a1.mk:8080",
-      "https://zabbixreporting.a1.mk",
-      "http://localhost:3000",
-      "http://localhost:5173",
-    ],
-    credentials: true,
-    methods: ["GET", "POST", "OPTIONS", "PUT", "DELETE"],
-    allowedHeaders: ["Content-Type", "Cookie", "Accept"],
-  })
-);
 
 app.use(express.json());
 app.use(cookieParser());
@@ -52,6 +39,15 @@ app.use(
 // Serve static files from output and public directories
 app.use("/output", express.static(path.join(__dirname, "../output")));
 app.use("/public", express.static(path.join(__dirname, "public")));
+
+// Health check endpoint
+app.get("/health", (req, res) => {
+  res.status(200).json({ 
+    status: "ok", 
+    timestamp: new Date().toISOString(),
+    message: "Server is running" 
+  });
+});
 
 // Routes
 app.use("/", pdfRoutes);

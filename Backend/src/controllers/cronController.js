@@ -6,6 +6,7 @@ const config = require("../config/config");
 const { convertTimeRangeLabel } = require("../utils/timeRangeConverter");
 const { logToDatabase } = require("../utils/logger");
 const { dataExtractor } = require("./csvController");
+const grafanaDiscovery = require("../utils/grafanaDiscovery");
 
 class CronController {
   constructor() {
@@ -415,8 +416,8 @@ class CronController {
 
   async generatePdfForJob(job) {
     try {
-      // Build Grafana URL with intelligent date handling
-      const { url, from, to } = await this.buildGrafanaUrl(job);
+      // Build Grafana URL with discovery
+      const { url, from, to, instance } = await this.buildGrafanaUrl(job);
 
       await logToDatabase(
         job.id,
@@ -430,14 +431,15 @@ class CronController {
           to,
           companyName: job.companyName,
           dashboardId: job.dashboardId,
+          grafanaInstance: instance.name,
         }
       );
 
-      // Use the existing PDF generation logic
+      // Use the discovered instance credentials
       const scriptPath = path.join(__dirname, "..", "utils", "grafana_pdf.js");
       const script = fork(scriptPath, [
         url,
-        `${config.grafana.user}:${config.grafana.password}`,
+        `${instance.user}:${instance.password}`,
       ]);
 
       return new Promise((resolve, reject) => {
@@ -459,6 +461,7 @@ class CronController {
                 dashboardTitle,
                 dashboardId,
                 fileSize,
+                grafanaInstance: instance.name,
                 generationTime: new Date().toISOString(),
               }
             );
@@ -467,6 +470,7 @@ class CronController {
               fileSize: fileSize,
               dashboardTitle: dashboardTitle,
               dashboardId: dashboardId,
+              grafanaInstance: instance.name,
             });
           } else {
             await logToDatabase(
@@ -475,7 +479,10 @@ class CronController {
               `PDF generation failed: ${message.error}`,
               null,
               null,
-              null
+              {
+                grafanaInstance: instance.name,
+                error: message.error
+              }
             );
             reject(new Error(message.error));
           }
@@ -489,6 +496,7 @@ class CronController {
             null,
             null,
             {
+              grafanaInstance: instance.name,
               error: error.message,
               stack: error.stack,
             }
@@ -505,7 +513,9 @@ class CronController {
             "PDF generation timeout after 5 minutes",
             null,
             null,
-            null
+            {
+              grafanaInstance: instance.name
+            }
           );
           reject(new Error("PDF generation timeout"));
         }, 300000); // 5 minutes timeout
@@ -537,15 +547,33 @@ class CronController {
         convertedTo: timeRange.to,
       });
 
-      // Use the converted from/to values
       const from = timeRange.from;
       const to = timeRange.to;
 
-      // Build base URL - Grafana format: /d/{dashboardId}/{dashboardSlug}
-      // Since we don't have the dashboard slug in the database, we'll try without it first
-      // Grafana should redirect to the correct URL if needed
-      const baseUrl = `${config.grafana.url}/d/${job.dashboardId}`;
-      const urlObj = new URL(baseUrl);
+      // Use discovery service to find which Grafana instance contains this dashboard
+      const discoveryResult = await grafanaDiscovery.findDashboard(job.dashboardId, job.id);
+      
+      if (!discoveryResult.found) {
+        throw new Error(discoveryResult.error);
+      }
+
+      const { instance, dashboardUrl } = discoveryResult;
+
+      await logToDatabase(
+        job.id,
+        "INFO",
+        `Dashboard found in ${instance.name} Grafana`,
+        null,
+        null,
+        {
+          instance: instance.name,
+          instanceUrl: instance.url,
+          dashboardId: job.dashboardId,
+        }
+      );
+
+      // Build the final URL with time parameters
+      const urlObj = new URL(dashboardUrl);
 
       // Fix URL if Grafana is on localhost - Docker can't access host's localhost directly
       if (urlObj.hostname === "localhost" || urlObj.hostname === "127.0.0.1") {
@@ -558,6 +586,7 @@ class CronController {
           {
             originalHostname: urlObj.hostname,
             newHostname: "host.docker.internal",
+            instance: instance.name,
           }
         );
         urlObj.hostname = "host.docker.internal";
@@ -582,7 +611,8 @@ class CronController {
         {
           finalUrl,
           dashboardId: job.dashboardId,
-          baseUrl: config.grafana.url,
+          instance: instance.name,
+          instanceUrl: instance.url,
         }
       );
 
@@ -590,6 +620,7 @@ class CronController {
         url: finalUrl,
         from: from,
         to: to,
+        instance: instance, // Include instance info for PDF/CSV generation
       };
     } catch (error) {
       throw new Error(`Failed to build Grafana URL: ${error.message}`);

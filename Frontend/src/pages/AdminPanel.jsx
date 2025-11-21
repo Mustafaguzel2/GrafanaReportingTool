@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 
-const AdminPanel = () => {
+const AdminPanel = ({ isAdmin = false }) => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -112,7 +112,7 @@ const AdminPanel = () => {
 
   return (
     <Layout>
-      <Header />
+      <Header isAdmin={isAdmin} />
       <div className="container mx-auto px-4 py-8">
         <div className="bg-gradient-to-br from-card/90 to-card/50 backdrop-blur-sm border-2 border-primary/10 rounded-2xl p-8 shadow-2xl shadow-primary/10">
           {/* Header */}

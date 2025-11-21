@@ -39,7 +39,7 @@ ARG EXPORT_SERVER_PORT=3001
 EXPOSE ${EXPORT_SERVER_PORT}
 
 # Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=120s --timeout=3s --start-period=10s --retries=3 \
   CMD curl -f http://localhost:${EXPORT_SERVER_PORT}/health || exit 1
 
 CMD ["node", "src/server.js"]

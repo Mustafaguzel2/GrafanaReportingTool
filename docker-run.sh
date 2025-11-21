@@ -66,8 +66,25 @@ start_services() {
     docker-compose -f docker-compose.prod.yml up -d
     
     print_success "Application started!"
-    print_status "Frontend: http://localhost:5173"
-    print_status "Backend API: http://localhost:3001"
+    
+    # Check if NGINX_PORT is set, otherwise default to 5173
+    NGINX_PORT=${NGINX_PORT:-5173}
+    
+    if docker ps | grep -q "grafana-pdf-exporter-nginx"; then
+        print_status "✅ Nginx reverse proxy enabled"
+        print_status "🌐 Application: http://localhost:${NGINX_PORT}"
+        print_status "📡 API: http://localhost:${NGINX_PORT}/api"
+        print_status "🏥 Health: http://localhost:${NGINX_PORT}/health"
+        print_status ""
+        print_status "📌 Note: Only port ${NGINX_PORT} is exposed externally"
+        print_status "📌 Backend (3001) and Frontend (8080) are internal only"
+    else
+        print_warning "⚠️  Running without Nginx (not recommended for production)"
+        print_status "Frontend: http://localhost:5173"
+        print_status "Backend API: http://localhost:3001"
+    fi
+    
+    print_status ""
     print_status "View logs: docker-compose -f docker-compose.prod.yml logs -f"
 }
 

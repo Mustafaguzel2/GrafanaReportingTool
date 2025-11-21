@@ -1,2 +1,2 @@
 -- AlterTable
-ALTER TABLE `emailconfig` MODIFY `recipient` TEXT NOT NULL;
+ALTER TABLE `EmailConfig` MODIFY `recipient` TEXT NOT NULL;
