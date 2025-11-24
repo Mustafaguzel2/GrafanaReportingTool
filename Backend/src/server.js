@@ -4,6 +4,7 @@ const CronController = require('./controllers/cronController');
 const { logToDatabase } = require('./utils/logger');
 
 const port = config.server.port;
+const host = process.env.HOST || '0.0.0.0'; // Listen on all network interfaces
 
 async function startServer() {
   try {
@@ -15,9 +16,9 @@ async function startServer() {
     // Make cron controller globally available
     global.cronController = cronController;
     
-    // Start the server
-    const server = app.listen(port, async () => {
-      await logToDatabase('SYSTEM', 'INFO', `Server is running on port ${port}`, null, null);
+    // Start the server on all network interfaces
+    const server = app.listen(port, host, async () => {
+      await logToDatabase('SYSTEM', 'INFO', `Server is running on ${host}:${port}`, null, null);
       await logToDatabase('SYSTEM', 'INFO', `Cron scheduler is active with ${cronController.activeJobs.size} jobs`, null, null);
     });
 

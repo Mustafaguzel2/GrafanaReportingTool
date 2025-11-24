@@ -99,6 +99,10 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
     await logToDatabase('SYSTEM', 'INFO', 'Navigating to URL...');
     await page.goto(finalUrl, { waitUntil: "networkidle0" });
     await logToDatabase('SYSTEM', 'INFO', 'Page loaded successfully');
+    
+    // Wait extra time for any transient notifications/alerts to disappear
+    await logToDatabase('SYSTEM', 'INFO', 'Waiting for dashboard to stabilize...');
+    await new Promise(resolve => setTimeout(resolve, 3000));
 
     // Extract dashboard ID from URL first
     const urlObj = new URL(url);
@@ -228,12 +232,67 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
         ".alert-rule-item__icon",
         ".page-toolbar",
         ".footer",
+        // Hide Grafana alerts and notifications
+        ".alert-warning",
+        ".alert-error",
+        ".alert-info",
+        ".grafana-alert",
+        '[role="alert"]',
+        ".alert-container",
+        ".toast-notification",
+        '[data-testid="alert"]',
+        '[class*="Alert"]',
+        '[class*="alert"]',
+        '[class*="notification"]',
+        '[class*="toast"]',
+        // Hide any elements containing "connection" or "lost" text
+        '[class*="connection"]',
+        ".page-alert-list",
+        ".alert-rule-list",
       ];
 
       hideSelectors.forEach((selector) => {
         document.querySelectorAll(selector).forEach((el) => {
           el.style.display = "none";
         });
+      });
+      
+      // Additional cleanup: Find and hide any elements with connection-related text
+      const connectionSelectors = [
+        '[aria-label*="Connection"][aria-label*="lost"]',
+        '[data-testid*="connection"][data-testid*="lost"]',
+        '[class*="connection-lost"]',
+        '[class*="lost-connection"]',
+        '[data-testid="alert-notification"]'
+      ];
+
+      connectionSelectors.forEach(selector => {
+        document.querySelectorAll(selector).forEach(el => {
+          el.style.display = 'none';
+        });
+      });
+
+      const connectionKeywords = [
+        'connection lost',
+        'lost connection',
+        'server connection lost',
+        'connection to server was lost'
+      ];
+
+      document.querySelectorAll('*').forEach(el => {
+        const text = el.textContent?.toLowerCase().trim();
+        if (!text) return;
+        const hasKeyword = connectionKeywords.some(keyword => text.includes(keyword));
+        if (!hasKeyword) return;
+
+        const alertContainer = el.closest('[role="alert"], .alert-warning, .alert-error, .alert-info, .grafana-alert, .alert-container, .toast-notification, [data-testid="alert"], [class*="Alert"], [class*="alert"], [class*="notification"], [class*="toast"], [class*="connection"], .page-alert-list');
+        const isLeafNode = el.children.length === 0;
+
+        if (alertContainer) {
+          alertContainer.style.display = 'none';
+        } else if (isLeafNode && el.offsetHeight < 300 && el.offsetWidth < innerWidth) {
+          el.style.display = 'none';
+        }
       });
 
       const header = document.createElement("div");
@@ -318,6 +377,28 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
 
       const style = document.createElement("style");
       style.textContent = `
+        /* Hide all alerts and notifications */
+        [role="alert"],
+        .alert-warning,
+        .alert-error,
+        .alert-info,
+        .grafana-alert,
+        .alert-container,
+        .toast-notification,
+        [data-testid="alert"],
+        [class*="Alert"],
+        [class*="alert"],
+        [class*="notification"],
+        [class*="toast"],
+        [class*="connection"],
+        .page-alert-list {
+          display: none !important;
+          visibility: hidden !important;
+          opacity: 0 !important;
+          position: absolute !important;
+          left: -9999px !important;
+        }
+        
         @media print {
           html, body {
             margin: 0 !important;
@@ -361,6 +442,14 @@ const auth_header = "Basic " + Buffer.from(auth_string).toString("base64");
             height: 70px !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
+          }
+          /* Hide alerts in print mode too */
+          [role="alert"],
+          .alert-warning,
+          .alert-error,
+          [class*="alert"],
+          [class*="notification"] {
+            display: none !important;
           }
         }
         html, body {

@@ -28,8 +28,8 @@ RUN npm install -g serve
 # Copy built assets from build stage
 COPY --from=build /app/dist ./dist
 
-# Expose port 5173
-EXPOSE 5173
+# Expose port 8080 (internal only, accessed via nginx)
+EXPOSE 8080
 
-# Start serve on port 5173
-CMD ["serve", "-s", "dist", "-l", "5173"]
+# Start serve on port 8080, listen on all interfaces (0.0.0.0)
+CMD ["serve", "-s", "dist", "-l", "tcp://0.0.0.0:8080", "--no-port-switching"]
