@@ -32,10 +32,8 @@ class GrafanaDiscovery {
         user: config.grafana2.user,
         password: config.grafana2.password,
       });
-      console.log(`Grafana Discovery initialized with ${this.grafanaInstances.length} instances`);
-    } else {
-      console.log('Grafana Discovery initialized with primary instance only');
     }
+    console.log(`Grafana Discovery initialized with ${this.grafanaInstances.length} instance(s)`);
   }
 
   /**

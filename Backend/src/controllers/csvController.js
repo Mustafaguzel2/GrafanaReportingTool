@@ -53,15 +53,7 @@ function preprocessSqlQuery(sqlQuery, fromTime, toTime) {
   processedQuery = processedQuery.replace(pattern2From, fromTimestamp.toString());
   processedQuery = processedQuery.replace(pattern2To, toTimestamp.toString());
   
-  // Debug: Log if replacement occurred
-  if (beforeReplace !== processedQuery) {
-    console.log('=== Macro Replacement Debug ===');
-    console.log('Replacement occurred!');
-    const matchesFrom = beforeReplace.match(pattern1From) || beforeReplace.match(pattern2From);
-    const matchesTo = beforeReplace.match(pattern1To) || beforeReplace.match(pattern2To);
-    if (matchesFrom) console.log('Found $__timeFrom() patterns:', matchesFrom.length);
-    if (matchesTo) console.log('Found $__timeTo() patterns:', matchesTo.length);
-  }
+  // Macro replacement completed (no debug logging needed)
 
   // Then handle unwrapped macros (if any remain)
   // Pattern: $__timeFrom() or $__timeFrom
@@ -93,45 +85,26 @@ const transformGrafanaResponse = (grafanaResponse) => {
 
   Object.keys(grafanaResponse.results).forEach((resultKey) => {
     const result = grafanaResponse.results[resultKey];
-    console.log(`Processing result key: ${resultKey}`);
-    console.log(`  Has frames: ${!!result.frames}`);
-    console.log(`  Frames count: ${result.frames ? result.frames.length : 0}`);
-    console.log(`  Error: ${result.error || 'none'}`);
 
     if (result.frames && result.frames.length > 0) {
       result.frames.forEach((frame, frameIdx) => {
-        console.log(`  Frame ${frameIdx} structure:`, {
-          hasSchema: !!frame.schema,
-          hasData: !!frame.data,
-          schemaKeys: frame.schema ? Object.keys(frame.schema) : [],
-          dataKeys: frame.data ? Object.keys(frame.data) : []
-        });
-
         const { schema, data } = frame;
         
         if (!schema) {
-          console.warn(`  Frame ${frameIdx}: No schema found`);
+          console.warn(`Frame ${frameIdx}: No schema found`);
           return;
         }
         
         if (!data) {
-          console.warn(`  Frame ${frameIdx}: No data found`);
+          console.warn(`Frame ${frameIdx}: No data found`);
           return;
         }
 
         const { fields } = schema;
         const { values } = data;
 
-        console.log(`  Frame ${frameIdx} details:`, {
-          fieldsCount: fields ? fields.length : 0,
-          hasValues: !!values,
-          valuesType: Array.isArray(values) ? 'array' : typeof values,
-          valuesLength: Array.isArray(values) ? values.length : 'N/A',
-          firstValueLength: Array.isArray(values) && values[0] ? values[0].length : 'N/A'
-        });
-
         if (!fields || !Array.isArray(fields)) {
-          console.warn(`  Frame ${frameIdx}: No fields array in schema`);
+          console.warn(`Frame ${frameIdx}: No fields array in schema`);
           return;
         }
 
@@ -141,12 +114,9 @@ const transformGrafanaResponse = (grafanaResponse) => {
           typeInfo: field.typeInfo,
         }));
 
-        console.log(`  Frame ${frameIdx} columns:`, columns.map(c => c.name));
-
         const rows = [];
         if (values && Array.isArray(values) && values.length > 0 && values[0] && values[0].length > 0) {
           const rowCount = values[0].length;
-          console.log(`  Frame ${frameIdx}: Extracting ${rowCount} rows`);
 
           for (let i = 0; i < rowCount; i++) {
             const row = {};
@@ -158,15 +128,8 @@ const transformGrafanaResponse = (grafanaResponse) => {
             rows.push(row);
           }
         } else {
-          console.warn(`  Frame ${frameIdx}: No valid values array. Values structure:`, {
-            hasValues: !!values,
-            isArray: Array.isArray(values),
-            length: Array.isArray(values) ? values.length : 'N/A',
-            firstElementLength: Array.isArray(values) && values[0] ? values[0].length : 'N/A'
-          });
+          console.warn(`Frame ${frameIdx}: No valid values array`);
         }
-
-        console.log(`  Frame ${frameIdx} result: ${rows.length} rows extracted`);
 
         results.push({
           refId: schema.refId,
@@ -176,11 +139,9 @@ const transformGrafanaResponse = (grafanaResponse) => {
         });
       });
     } else {
-      console.warn(`  Result ${resultKey}: No frames found`);
+      console.warn(`Result ${resultKey}: No frames found`);
     }
   });
-
-  console.log(`=== Transformation complete: ${results.length} frames ===`);
 
   return {
     success: true,
@@ -278,27 +239,7 @@ const dataExtractor = async (dashboardId, panelId, from, to) => {
         const originalSql = target.rawSql;
         const processedSql = preprocessSqlQuery(originalSql, from, to);
         
-        // Log the preprocessing for debugging
-        if (originalSql !== processedSql) {
-          console.log('=== SQL Query Preprocessing ===');
-          console.log('From time:', from, '-> Unix timestamp:', convertGrafanaTimeToUnixTimestamp(from));
-          console.log('To time:', to, '-> Unix timestamp:', convertGrafanaTimeToUnixTimestamp(to));
-          
-          // Extract WHERE clause for better visibility
-          const whereMatchOriginal = originalSql.match(/WHERE[\s\S]*?(?=GROUP BY|ORDER BY|LIMIT|$)/i);
-          const whereMatchProcessed = processedSql.match(/WHERE[\s\S]*?(?=GROUP BY|ORDER BY|LIMIT|$)/i);
-          
-          if (whereMatchOriginal) {
-            console.log('Original WHERE clause:', whereMatchOriginal[0].substring(0, 300));
-          }
-          if (whereMatchProcessed) {
-            console.log('Processed WHERE clause:', whereMatchProcessed[0].substring(0, 300));
-          }
-        } else {
-          console.log('=== SQL Query Preprocessing ===');
-          console.log('No changes detected - query may not contain time macros or macros already replaced');
-        }
-        
+        // Pre-process SQL query to replace time macros
         processedTarget.rawSql = processedSql;
       }
 
@@ -314,7 +255,6 @@ const dataExtractor = async (dashboardId, panelId, from, to) => {
     };
 
     // Execute the query using the discovered instance
-    console.log('Executing query:', JSON.stringify(query, null, 2));
     const queryResponse = await fetch(
       `${instance.url}/api/ds/query`,
       {
